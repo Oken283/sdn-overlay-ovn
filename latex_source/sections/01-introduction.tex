@@ -11,4 +11,6 @@
 \item Phân tích logical pipeline bằng ovn-trace và đối chiếu kết quả thực nghiệm.
 \end{itemize}
 \subsection{Phạm vi và phương pháp}
-\todo{Mô tả phạm vi nhóm thực hiện, phương pháp thu thập minh chứng và công cụ thực tế.}
+Đồ án giới hạn trong môi trường lab gồm ba máy ảo Ubuntu Server trên VMware Workstation, kết nối bằng mạng underlay Host-only. Các chức năng được triển khai lần lượt theo năm phần của đề bài: kết nối OVN, Geneve overlay, định tuyến và NAT, ACL, DHCP và cân bằng tải. Các workload được mô phỏng bằng Linux network namespace thay vì tạo thêm máy ảo.
+
+Nhóm sử dụng phương pháp thực nghiệm: khai báo mạng bằng \texttt{ovn-nbctl}, đối chiếu trạng thái bằng \texttt{ovn-sbctl} và \texttt{ovs-vsctl}, kiểm tra kết nối bằng \texttt{ping}, \texttt{curl} và \texttt{nc}. Gói tin được thu thập bằng tcpdump và phân tích bằng Wireshark; logical flow và đường đi của gói tin được khảo sát bằng \texttt{ovs-ofctl} và \texttt{ovn-trace}. Kết quả từng phần được lưu dưới dạng ảnh chụp, log và file PCAP, sau đó so sánh với kết quả mong đợi. Mã nguồn và báo cáo được quản lý bằng GitHub, biên dịch bằng XeLaTeX.

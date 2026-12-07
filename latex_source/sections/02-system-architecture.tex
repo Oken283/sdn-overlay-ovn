@@ -1,10 +1,22 @@
 % !TeX root = ../report.tex
+\clearpage
 \section{Kiến trúc và môi trường thực nghiệm}
+
 \subsection{Kiến trúc OVN}
 \todo{Vẽ sơ đồ NB DB, ovn-northd, SB DB, ovn-controller, OVS br-int; giải thích application/control/data plane.}
+OVN (Open Virtual Network) cung cấp cơ chế xây dựng logical network trên Open vSwitch (OVS). Người quản trị khai báo cấu hình mạng ở Northbound Database (NB DB); OVN tự chuyển cấu hình này thành các logical flow và quy tắc chuyển tiếp trên từng chassis \cite{labhandout}.
 \evidencefigure{architecture/ovn-architecture.png}{Kiến trúc OVN và các mặt phẳng SDN}{fig:ovn-architecture}
+Hình~\ref{fig:ovn-architecture} minh họa quá trình chuyển ý định mạng thành quy tắc chuyển tiếp. Các thành phần được ánh xạ vào mô hình SDN như sau:
+\begin{itemize}[nosep]
+    \item \textbf{Application plane:} người quản trị hoặc ứng dụng khai báo logical switch, logical router và ACL thông qua \texttt{ovn-nbctl} và giao diện Northbound.
+    \item \textbf{Control plane:} NB DB lưu ý định mạng; \texttt{ovn-northd} chuyển ý định đó thành logical flow trong Southbound Database (SB DB). SB DB đồng thời lưu thông tin chassis và port binding. Trên mỗi chassis, \texttt{ovn-controller} đọc thông tin cần thiết từ SB DB và cài đặt OpenFlow rules vào OVS cục bộ.
+    \item \textbf{Data plane:} integration bridge \texttt{br-int} trên mỗi chassis thực hiện chuyển tiếp dựa trên OpenFlow rules. Lưu lượng giữa các chassis được đóng gói bằng Geneve qua mạng underlay (UDP 6081).
+\end{itemize}
+Nhờ đó, các chức năng mạng logic được thực thi phân tán trên từng chassis.
+
 \subsection{Môi trường lab}
-Theo thiết kế đề bài, ba Ubuntu VM dùng chung mạng underlay host-only \texttt{192.168.56.0/24} và mỗi VM có thêm NIC NAT để cài gói.
+Lab được triển khai trên VMware Workstation với ba máy ảo Ubuntu Server. Hai card mạng của mỗi VM đảm nhiệm hai chức năng: \texttt{ens33} sử dụng NAT để tải và cài đặt package; \texttt{ens37} sử dụng Host-only để kết nối ba chassis trên mạng underlay \texttt{192.168.56.0/24}. Các địa chỉ underlay được cấu hình tĩnh bằng Netplan.
+
 \begin{table}[H]
 \centering
 \caption{Địa chỉ và vai trò dự kiến theo đề bài}
@@ -18,8 +30,30 @@ central & 192.168.56.10 & NB/SB DB, ovn-northd, ovn-controller, gateway chassis 
 \bottomrule
 \end{tabularx}
 \end{table}
-\todo{Ghi hypervisor thực tế, Ubuntu/OVN/OVS version, CPU, RAM, NIC và IP thật. Cập nhật bảng nếu khác đề.}
+
+\begin{table}[H]
+\centering
+\caption{Thông số phần mềm và cấu hình tài nguyên của lab}
+\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule
+Thành phần & Thông số \\
+\midrule
+Hypervisor & VMware Workstation\\
+Ubuntu Server & 24.04.3 LTS\\
+OVN & 24.03.8 \\
+Open vSwitch & 3.3.9 \\
+Tài nguyên central & 2 vCPU, 2 GB RAM \\
+Tài nguyên host1, host2 & 1 vCPU, 1 GB RAM mỗi máy \\
+NIC NAT & ens33; địa chỉ cấp qua DHCP \\
+NIC Host-only & ens37; địa chỉ tĩnh trên 192.168.56.0/24 \\
+% Công cụ & PowerShell/SSH, tcpdump, Wireshark, Git\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
 \subsection{Logical topology}
+\notecite{Topology đích gồm hai logical switch nội bộ, một distributed logical router, một public switch và bốn workload.}
+%  Đây là thiết kế theo đề bài cho Part 2--5, chưa phải kết quả thực nghiệm của Part 1.
 \begin{table}[H]
 \centering
 \caption{Workload theo thiết kế đề bài}
@@ -34,5 +68,13 @@ vm4 & host2 & ls2 & 00:00:00:00:02:20 & 10.0.2.20 (DHCP) \\
 \bottomrule
 \end{tabularx}
 \end{table}
+
 \evidencefigure{architecture/logical-topology.png}{Topology logical switch, router, gateway và workload}{fig:logical-topology}
-\todo{Giải thích ls1, ls2, lr1, public, br-ex và vai trò của các Linux network namespace.}
+
+\begin{itemize}[nosep]
+    \item \texttt{ls1} kết nối vm1 và vm2; \texttt{ls2} kết nối vm3 và vm4. Workload cùng switch giao tiếp ở lớp 2 dù nằm trên hai host khác nhau.
+    \item \texttt{lr1} định tuyến phân tán giữa hai subnet qua 10.0.1.1 và 10.0.2.1.
+    \item \texttt{public} nối cổng gateway của lr1 với \texttt{br-ex} (172.16.0.1/24) trên central qua localnet port và ánh xạ \texttt{physnet1:br-ex}. SNAT dùng 172.16.0.100; floating IP 172.16.0.110 ánh xạ đến vm1 tại gateway chassis central.
+    \item vm1--vm4 là Linux network namespace kết nối OVS qua internal port. Part 4 áp dụng ACL cho vm3; Part 5 cấp DHCP cho vm4 và cấu hình load balancer VIP 10.0.100.100:80 với backend vm1, vm2.
+\end{itemize}
+
