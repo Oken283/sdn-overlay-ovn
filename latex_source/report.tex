@@ -1,0 +1,98 @@
+% !TeX program = xelatex
+\documentclass[12pt,a4paper]{article}
+
+% Unicode and Vietnamese (XeLaTeX)
+\usepackage{fontspec}
+\usepackage[vietnamese]{babel}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{%
+  \IfFontExistsTF{TeX Gyre Termes}{\setmainfont{TeX Gyre Termes}}{%
+    \IfFontExistsTF{Tinos}{\setmainfont{Tinos}}{\setmainfont{DejaVu Serif}}}}
+\IfFontExistsTF{DejaVu Sans Mono}{\setmonofont{DejaVu Sans Mono}}{\setmonofont{Latin Modern Mono}}
+
+\usepackage[left=3cm,right=2cm,top=2.5cm,bottom=2.5cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{microtype}
+\usepackage{graphicx,float,caption,booktabs,array,tabularx,longtable}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor,listings}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage[style=english]{csquotes}
+\usepackage[backend=biber,style=ieee,language=english]{biblatex}
+\DeclareLanguageMapping{vietnamese}{english}
+\addbibresource{references.bib}
+\usepackage[hidelinks,hypertexnames=false]{hyperref}
+\usepackage{xurl}
+
+\input{metadata}
+\setlength{\headheight}{16pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small \Course}
+\fancyhead[R]{\small SDN Overlay with OVN}
+\fancyfoot[C]{\thepage}
+\setlength{\parskip}{3pt}
+\setlength{\emergencystretch}{2em}
+\graphicspath{{figures/}}
+\captionsetup{font=small,labelfont=bf}
+\definecolor{codebg}{HTML}{F5F6F8}
+\definecolor{codeborder}{HTML}{D0D5DD}
+\definecolor{codeblue}{HTML}{174EA6}
+\definecolor{todocolor}{HTML}{8B4513}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    frame=single, rulecolor=\color{codeborder},
+    backgroundcolor=\color{codebg},
+    breaklines=true, breakatwhitespace=false,
+    columns=fullflexible, keepspaces=true,
+    numbers=left, numberstyle=\tiny\color{gray},
+    xleftmargin=1.8em, framexleftmargin=1.3em,
+    keywordstyle=\color{codeblue}, commentstyle=\color{gray},
+    showstringspaces=false, tabsize=4,
+    aboveskip=8pt, belowskip=8pt
+}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\todo}[1]{\par\noindent\textcolor{todocolor}{\textbf{TODO:} #1}\par}
+% Missing images remain visibly marked and do not break compilation.
+% #1 relative to figures/, #2 caption, #3 unique label
+\newcommand{\evidencefigure}[3]{%
+  \begin{figure}[H]
+    \centering
+    \IfFileExists{figures/#1}{%
+      \includegraphics[width=0.96\linewidth,height=0.65\textheight,keepaspectratio]{figures/#1}%
+    }{%
+      \fbox{\parbox[c][2.4cm][c]{0.87\linewidth}{\centering
+        \textcolor{todocolor}{\textbf{TODO: Thêm hình minh chứng}}\\[3pt]
+        \nolinkurl{figures/#1}}}%
+    }%
+    \caption{#2}\label{#3}
+  \end{figure}%
+}
+
+\begin{document}
+\input{sections/00-cover}
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\listoffigures
+\listoftables
+\clearpage
+\pagenumbering{arabic}
+
+\input{sections/01-introduction}
+\input{sections/02-system-architecture}
+\input{sections/03-ovn-setup}
+\input{sections/04-geneve-overlay}
+\input{sections/05-routing-nat}
+\input{sections/06-acl-firewall}
+\input{sections/07-dhcp-load-balancer}
+\input{sections/08-ovn-trace}
+\input{sections/09-troubleshooting}
+\input{sections/10-review-questions}
+\input{sections/11-conclusion}
+\input{sections/12-contributions}
+
+\clearpage
+\printbibliography[heading=bibintoc,title={Tài liệu tham khảo}]
+\end{document}

@@ -1,0 +1,31 @@
+% !TeX root = ../report.tex
+\section{Part 2: Logical Switch và Geneve Overlay}
+\subsection{Mục tiêu và triển khai}
+\todo{Trình bày helper add-vm.sh, iface-id binding, ls1, vm1/host1 và vm2/host2, MAC/IP, port security và MTU.}
+\subsection{Kiểm thử và Checkpoint 2 (20 điểm)}
+\begin{lstlisting}[language=bash]
+# host1: use actual underlay NIC
+sudo ip netns exec vm1 ping -c 3 10.0.1.20
+# central
+sudo ovn-sbctl --columns=external_ids,tunnel_key list Datapath_Binding
+sudo ovn-sbctl --columns=logical_port,tunnel_key,chassis list Port_Binding
+\end{lstlisting}
+\evidencefigure{checkpoint-02/geneve-header.png}{Geneve header mở rộng trong Wireshark}{fig:geneve-header}
+\evidencefigure{checkpoint-02/tunnel-keys.png}{Đối chiếu tunnel keys giữa PCAP và SB DB}{fig:tunnel-keys}
+\begin{table}[H]
+\centering
+\caption{Đối chiếu trường Geneve với dữ liệu thực nghiệm}
+\begin{tabularx}{\linewidth}{@{}lYY@{}}
+\toprule
+Trường & Giá trị trong capture & Đối chiếu SB DB \\
+\midrule
+VNI & TBD & Datapath\_Binding: TBD \\
+Ingress port key & TBD & Port\_Binding: TBD \\
+Egress port key & TBD & Port\_Binding: TBD \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\todo{Ghi outer IP, UDP 6081, inner frame, Geneve option class 0x0102, giá trị key thật và cách đối chiếu; lưu geneve.pcap.}
+\subsection{Trả lời câu hỏi}
+\todo{Vì sao Geneve option quan trọng? Plain VXLAN có mang cùng thông tin không?}
+\todo{Thử MTU 1500 và ping DF với payload 1472; ghi hiện tượng thực tế, giải thích và phục hồi MTU 1400.}

@@ -1,0 +1,27 @@
+% !TeX root = ../report.tex
+\section{Part 5: Native DHCP và L4 Load Balancer}
+\subsection{Mục tiêu và triển khai}
+\todo{Mô tả DHCP Options và binding cho vm4, hai HTTP backend vm1/vm2, lb-web VIP 10.0.100.100:80 được gắn ls2.}
+\subsection{Kiểm thử và Checkpoint 5 (15 điểm)}
+\begin{table}[H]
+\centering
+\caption{Kiểm thử dịch vụ mạng}
+\begin{tabularx}{\linewidth}{@{}YYY@{}}
+\toprule
+Kiểm thử & Expected theo đề & Actual \\
+\midrule
+DHCP lease vm4 & 10.0.2.20/24 & TBD \\
+Default gateway & 10.0.2.1 & TBD \\
+DHCP over Geneve & Không rời host & TBD \\
+Requests tới VIP & Hai backend nhận request & TBD \\
+Conntrack & VIP đến backend & TBD \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\evidencefigure{checkpoint-05/dhcp.png}{DHCP lease và địa chỉ của vm4}{fig:dhcp}
+\evidencefigure{checkpoint-05/load-balancer.png}{Phân phối request tới hai backend}{fig:load-balancer}
+\evidencefigure{checkpoint-05/conntrack.png}{Conntrack entries cho VIP}{fig:lb-conntrack}
+\todo{Ghi số request mỗi backend và các entry thật; nếu làm backend failure thì ghi rõ đây là phần optional.}
+\subsection{Trả lời câu hỏi}
+\todo{IP DHCP đến từ đâu? Dynamic addresses với other\_config:subnet thay đổi điều gì?}
+\todo{Vì sao VIP ngoài subnet vẫn hoạt động? Rewrite ở stage nào, host nào? Header fields quyết định backend như thế nào và vì sao một TCP connection giữ nguyên backend?}

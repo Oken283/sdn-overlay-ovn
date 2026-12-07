@@ -1,0 +1,24 @@
+% !TeX root = ../report.tex
+\section{Part 3: Logical Router, Gateway và NAT}
+\subsection{Mục tiêu và triển khai}
+\todo{Mô tả ls2, vm3, lr1, các router ports, br-ex, physnet1, public switch, gateway chassis, default route, SNAT và floating IP.}
+\subsection{Kiểm thử và Checkpoint 3 (20 điểm)}
+\begin{table}[H]
+\centering
+\caption{Kiểm thử định tuyến và NAT}
+\begin{tabularx}{\linewidth}{@{}YYY@{}}
+\toprule
+Kiểm thử & Expected theo đề & Actual \\
+\midrule
+vm1 đến vm3 & Reply, cùng host & TBD \\
+vm3 đến vm2 & Reply, cross-host & TBD \\
+vm2 đến 172.16.0.1 & SNAT 172.16.0.100 & TBD \\
+central đến 172.16.0.110 & DNAT đến vm1 & TBD \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\evidencefigure{checkpoint-03/routing.png}{Kiểm tra distributed routing}{fig:routing}
+\evidencefigure{checkpoint-03/snat.png}{Capture ICMP trên br-ex thể hiện SNAT}{fig:snat}
+\evidencefigure{checkpoint-03/dnat.png}{Kiểm tra floating IP 172.16.0.110}{fig:dnat}
+\subsection{Trả lời câu hỏi}
+\todo{Giải thích vì sao ping vm1 đến vm3 không sinh Geneve, vì sao vm2 đi ra phải qua central, các NAT stage và điều kiện is\_chassis\_resident. Gắn output thực tế.}

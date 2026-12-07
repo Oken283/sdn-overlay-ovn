@@ -1,0 +1,38 @@
+% !TeX root = ../report.tex
+\section{Kiến trúc và môi trường thực nghiệm}
+\subsection{Kiến trúc OVN}
+\todo{Vẽ sơ đồ NB DB, ovn-northd, SB DB, ovn-controller, OVS br-int; giải thích application/control/data plane.}
+\evidencefigure{architecture/ovn-architecture.png}{Kiến trúc OVN và các mặt phẳng SDN}{fig:ovn-architecture}
+\subsection{Môi trường lab}
+Theo thiết kế đề bài, ba Ubuntu VM dùng chung mạng underlay host-only \texttt{192.168.56.0/24} và mỗi VM có thêm NIC NAT để cài gói.
+\begin{table}[H]
+\centering
+\caption{Địa chỉ và vai trò dự kiến theo đề bài}
+\begin{tabularx}{\linewidth}{@{}llY@{}}
+\toprule
+Node & Underlay IP & Vai trò \\
+\midrule
+central & 192.168.56.10 & NB/SB DB, ovn-northd, ovn-controller, gateway chassis \\
+ host1 & 192.168.56.11 & ovn-controller; vm1, vm3 \\
+ host2 & 192.168.56.12 & ovn-controller; vm2, vm4 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\todo{Ghi hypervisor thực tế, Ubuntu/OVN/OVS version, CPU, RAM, NIC và IP thật. Cập nhật bảng nếu khác đề.}
+\subsection{Logical topology}
+\begin{table}[H]
+\centering
+\caption{Workload theo thiết kế đề bài}
+\begin{tabularx}{\linewidth}{@{}lllYl@{}}
+\toprule
+VM & Host & Switch & MAC & IP \\
+\midrule
+vm1 & host1 & ls1 & 00:00:00:00:01:10 & 10.0.1.10 \\
+vm2 & host2 & ls1 & 00:00:00:00:01:20 & 10.0.1.20 \\
+vm3 & host1 & ls2 & 00:00:00:00:02:10 & 10.0.2.10 \\
+vm4 & host2 & ls2 & 00:00:00:00:02:20 & 10.0.2.20 (DHCP) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\evidencefigure{architecture/logical-topology.png}{Topology logical switch, router, gateway và workload}{fig:logical-topology}
+\todo{Giải thích ls1, ls2, lr1, public, br-ex và vai trò của các Linux network namespace.}

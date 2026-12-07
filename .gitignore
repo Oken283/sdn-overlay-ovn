@@ -1,0 +1,47 @@
+# Virtual machines and installation media
+*.vdi
+*.vmdk
+*.vbox
+*.vbox-prev
+*.vmx
+*.vmem
+*.vmsn
+*.ova
+*.ovf
+*.iso
+*.qcow2
+Snapshots/
+
+# Local configurations / credentials
+.env
+configs/network.env
+*.pem
+*.key
+
+# Editor and OS
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*.tmp
+
+# LaTeX build artifacts (only under latex_source; retain lab logs)
+latex_source/**/*.aux
+latex_source/**/*.log
+latex_source/**/*.toc
+latex_source/**/*.lof
+latex_source/**/*.lot
+latex_source/**/*.out
+latex_source/**/*.synctex.gz
+latex_source/**/*.synctex
+latex_source/**/*.fls
+latex_source/**/*.fdb_latexmk
+latex_source/**/*.bbl
+latex_source/**/*.bcf
+latex_source/**/*.blg
+latex_source/**/*.run.xml
+latex_source/**/*.xdv
+latex_source/**/*.nav
+latex_source/**/*.snm
+latex_source/build/
+# Keep report.pdf for final milestones, and geneve.pcap for submission.

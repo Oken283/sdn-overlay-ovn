@@ -1,0 +1,18 @@
+% !TeX root = ../report.tex
+\section{Part 1: Cài đặt và kết nối OVN}
+\subsection{Mục tiêu}
+Đăng ký ba node dưới dạng chassis trong SB DB và kiểm tra Geneve tunnel.
+\subsection{Quá trình triển khai}
+\todo{Ghi cấu hình NIC, package, NB/SB connection, external IDs và lệnh theo từng node.}
+\subsection{Kiểm thử và Checkpoint 1 (10 điểm)}
+\begin{lstlisting}[language=bash]
+# central
+sudo ovn-sbctl show
+# host1 / host2
+sudo ovs-vsctl show
+\end{lstlisting}
+\evidencefigure{checkpoint-01/chassis.png}{Kết quả đăng ký ba chassis}{fig:chassis}
+\evidencefigure{checkpoint-01/tunnels.png}{br-int và Geneve tunnel ports}{fig:tunnels}
+\todo{Ghi kết quả thực tế, tên chassis, encap IP và kết luận test.}
+\subsection{Trả lời câu hỏi}
+\todo{Ai tạo br-int và các tunnel ports? Ánh xạ NB DB, northd, SB DB, controller và OpenFlow vào mô hình SDN.}

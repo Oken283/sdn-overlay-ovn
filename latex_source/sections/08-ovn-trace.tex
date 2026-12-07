@@ -1,0 +1,25 @@
+% !TeX root = ../report.tex
+\section{Phân tích OVN Trace (15 điểm)}
+\subsection{Kịch bản kiểm tra}
+\todo{Ghi cấu hình ACL tại thời điểm trace; dùng kịch bản vm2 đến vm3 TCP/2222 theo đề, trên central. Nếu đã áp dụng thêm ACL tại nguồn, giải thích tác động hoặc phục hồi trạng thái Part 4 trước khi trace.}
+\begin{lstlisting}[language=bash]
+# central; use the detailed trace for grading
+sudo ovn-trace --detailed ls1 'inport == "ls1-vm2" && eth.src == 00:00:00:00:01:20 && eth.dst == 00:00:00:00:ff:01 && ip4.src == 10.0.1.20 && ip4.dst == 10.0.2.10 && ip.ttl == 64 && tcp && tcp.dst == 2222'
+\end{lstlisting}
+\subsection{Logical pipeline}
+\todo{Lưu output đầy đủ tại evidence/ovn-trace/trace-detailed.txt; trích output thực tế và chú thích từng stage, không chỉ ghi kết luận drop.}
+\evidencefigure{ovn-trace/trace-annotated.png}{Trích đoạn OVN Trace có chú thích các stage}{fig:trace}
+\begin{table}[H]
+\centering
+\caption{Phân tích các stage của trace}
+\begin{tabularx}{\linewidth}{@{}lYYY@{}}
+\toprule
+STT & Stage thực tế & Match/action & Giải thích \\
+\midrule
+1 & TBD & TBD & TBD \\
+2 & TBD & TBD & TBD \\
+3 & TBD & TBD & TBD \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\todo{Thêm đủ các stage có trong output, xác định vị trí và lý do drop. Nếu không dùng ảnh, thay khung hình bằng trích đoạn output thật.}

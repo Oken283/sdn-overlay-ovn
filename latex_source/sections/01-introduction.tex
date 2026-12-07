@@ -1,0 +1,14 @@
+% !TeX root = ../report.tex
+\section{Giới thiệu}
+\subsection{Bối cảnh}
+Đồ án nghiên cứu cách Open Virtual Network (OVN) triển khai mạng ảo trên nhiều host. Theo đề bài, cấu hình logical network được khai báo trong cơ sở dữ liệu và được OVN chuyển thành logical flow, OpenFlow rules và Geneve tunnel \cite{labhandout}.
+\subsection{Mục tiêu}
+\begin{itemize}[nosep]
+\item Giải thích kiến trúc OVN, NB DB, SB DB, ovn-northd và ovn-controller.
+\item Xây dựng logical switch và kiểm chứng Geneve overlay giữa các host.
+\item Triển khai distributed routing, gateway, NAT và floating IP.
+\item Kiểm chứng distributed firewall với stateful ACL, native DHCP và L4 load balancer.
+\item Phân tích logical pipeline bằng ovn-trace và đối chiếu kết quả thực nghiệm.
+\end{itemize}
+\subsection{Phạm vi và phương pháp}
+\todo{Mô tả phạm vi nhóm thực hiện, phương pháp thu thập minh chứng và công cụ thực tế.}

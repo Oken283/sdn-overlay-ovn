@@ -1,0 +1,26 @@
+% !TeX root = ../report.tex
+\section{Part 4: Distributed Firewall và ACL}
+\subsection{Mục tiêu và triển khai}
+\todo{Mô tả HTTP/80, TCP/2222 trên vm3, baseline, pg\_web, priority 1000 default deny có log, priority 1001 allow-related HTTP và ICMP từ vm1.}
+\subsection{Kiểm thử và Checkpoint 4 (20 điểm)}
+\begin{table}[H]
+\centering
+\caption{Bảng kiểm thử ACL sau khi áp dụng}
+\begin{tabularx}{\linewidth}{@{}YYY@{}}
+\toprule
+Kiểm thử & Expected theo đề & Actual \\
+\midrule
+HTTP vm2 đến vm3 & 200 & TBD \\
+TCP/2222 vm2 đến vm3 & Timeout & TBD \\
+Ping vm2 đến vm3 & 100\% loss & TBD \\
+Ping vm1 đến vm3 & Reply & TBD \\
+Ping vm3 đến vm2 & Reply & TBD \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\evidencefigure{checkpoint-04/acl-tests.png}{Kết quả kiểm thử ACL thực tế}{fig:acl-tests}
+\evidencefigure{checkpoint-04/web-deny.png}{Log web-deny trên host1}{fig:web-deny}
+\todo{Ghi baseline, trạng thái conntrack, một dòng log deny và luật from-lport bổ sung kèm kết quả thử nghiệm.}
+\subsection{Trả lời câu hỏi}
+\todo{So sánh from-lport và to-lport; viết from-lport ACL chặn vm2 đến vm3 TCP/2222 tại nguồn.}
+\todo{Vì sao ACL vm3 chạy trên host1? Lợi ích so với firewall tập trung? Phân biệt allow và allow-related; giải thích chiều vm3 đến vm2.}
