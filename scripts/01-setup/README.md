@@ -1,26 +1,35 @@
 # Part 1 — Install and connect OVN
 
-**Phụ trách:** TV1.  
-**Điều kiện:** Chưa có phần phụ thuộc ngoài môi trường VM và mạng underlay đã chuẩn bị.
+**Phụ trách:** TV1. Môi trường: Ubuntu Server 24.04, VMware Workstation, 3 node.
 
-## Trình tự triển khai
+## Điều kiện
 
-- `[all]` đặt hostname đúng node, kiểm tra IP/route, `sudo apt update`.
-- `[central]` cài `ovn-central ovn-host openvswitch-switch tcpdump`; `[host1/host2]` cài `ovn-host openvswitch-switch tcpdump curl netcat-openbsd isc-dhcp-client` theo đề.
-- `[central]` bật kết nối NB/SB (6641/6642) trong mạng lab cô lập; dùng `ss -ltnp` kiểm tra.
-- `[all]` đặt `ovn-remote`, `ovn-encap-type=geneve`, `ovn-encap-ip` và `system-id` đúng node; restart `ovn-controller`.
-- `[central]` `sudo ovn-sbctl show`; `[host1/host2]` `sudo ovs-vsctl show` để xem br-int và tunnel.
+- Ba VM có hostname `central`, `host1`, `host2` và IP tĩnh tương ứng `192.168.56.10/24`, `.11/24`, `.12/24`.
+- NIC NAT có Internet để cài package; NIC Host-only (`ens37` trong môi trường của nhóm) thuộc cùng VMnet1, subnet `192.168.56.0/24`.
+- Đã ping underlay và SSH được. Script không tự tạo VM, đổi hostname, sửa Netplan hoặc cấu hình VMware.
+- Sao chép cả thư mục `scripts/` sang từng VM, không chỉ file riêng lẻ vì có helper dùng chung.
 
-Các bước trên là hướng dẫn tóm tắt; tham chiếu block lệnh chi tiết đúng Part trong tài liệu giảng viên. Thay `<NIC>` bằng tên giao diện thực tế, không gõ nguyên dấu ngoặc.
+## Cài đặt tự động (chỉ khi chưa cài hoặc cần sửa Part 1)
 
-## File nhóm cần tạo
+Chạy trên central trước, sau đó lần lượt trên host1, host2:
 
-`central.sh`, `chassis.sh`, `verify.sh` (đề xuất; chưa tạo). Lưu script theo node thực thi và ghi usage trong header.
+```bash
+cd ~/sdn-ovn-lab
+sudo bash scripts/01-setup/setup.sh
+```
 
-## Minh chứng và báo cáo
+`setup.sh` nhận hostname thật, kiểm tra underlay, cài package thiếu, cấu hình `ovn-remote`, Geneve, `ovn-encap-ip` và `system-id`. Central mở NB DB 6641 và SB DB 6642 trên `0.0.0.0` theo đề bài. Chỉ sử dụng listener này trong lab cô lập, không forward port ra Internet.
 
-Chụp ba chassis và Geneve encap, lưu ảnh tunnel OVS. Trả lời ai tạo br-int/tunnel ports và ánh xạ NB/northd/SB/controller/OpenFlow.
+Script ghi hostname vào `/etc/openvswitch/system-id.conf` và OVS DB để không khôi phục về UUID sau lần restart OVS tiếp theo. Không tự xóa chassis cũ hoặc ép bind logical port. Nếu phát sinh bản ghi cũ, xem [hướng dẫn bàn giao](../../docs/part1-part2-handoff.md).
 
-- Minh chứng: [`evidence/checkpoint-01/`](../../evidence/checkpoint-01/README.md)
-- Báo cáo: [`latex_source/sections/03-ovn-setup.tex`](../../latex_source/sections/03-ovn-setup.tex)
-- Cập nhật [test-plan.md](../../tests/test-plan.md) và actual results sau khi chạy.
+## Kiểm tra
+
+Sau khi cả ba VM đã chạy setup, trên từng node:
+
+```bash
+sudo bash scripts/01-setup/verify.sh
+```
+
+Central cần thấy đủ `central`, `host1`, `host2`, đúng Geneve IP và listener. Hai host phải ping được central và nhau. Lưu minh chứng vào `evidence/checkpoint-01/`.
+
+Nếu đã hoàn thành Part 1 và giữ đúng System ID, chỉ chạy verify, không cần cài lại package.

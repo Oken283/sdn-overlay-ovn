@@ -12,4 +12,4 @@ Mỗi thư mục có README riêng theo trình tự đề. Các tên `.sh` đề
 | Shared | [common](common/README.md) | TV1, TV2 review |
 | Cleanup | [cleanup](cleanup/README.md) | TV2 |
 
-Không chạy script từ Windows PowerShell trực tiếp lên Windows networking; SSH hoặc mở terminal trong Ubuntu VM. Khi sao chép script sang Linux, giữ LF, chạy `chmod +x <file.sh>` và kiểm tra trước khi sudo.
+Từ Windows, có thể dùng `copy-to-vms.ps1` để gửi toàn bộ scripts sang ba VM. Trên Ubuntu chạy qua `sudo bash ...`. Sau reboot, chạy `02-overlay/restore-workloads.sh` trên host1 và host2, rồi `02-overlay/verify.sh` trên cả ba node. Xem [hướng dẫn bàn giao](../docs/part1-part2-handoff.md).
