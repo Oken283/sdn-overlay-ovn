@@ -1,27 +1,65 @@
 # Part 2 — Logical switch and Geneve overlay
 
-**Phụ trách:** TV1.  
-**Điều kiện:** Part 1 hoàn thành, ba chassis đã đăng ký.
+**Phụ trách:** TV1. Điều kiện: Part 1 hoàn thành.
 
-## Trình tự triển khai
+## Triển khai lần đầu (hoặc tạo lại từ ba VM trống OVN logical topology)
 
-- Viết helper `scripts/common/add-vm.sh` theo Step 2.1.
-- `[central]` tạo `ls1`, `ls1-vm1`, `ls1-vm2`, đặt MAC/IP và port security.
-- `[host1]` tạo vm1; `[host2]` tạo vm2; `[central]` kiểm tra binding.
-- `[host1]` mở hai terminal: `sudo tcpdump -i <NIC> -nn -w ~/geneve.pcap udp port 6081` và `sudo ip netns exec vm1 ping -c 3 10.0.1.20`; dừng capture bằng Ctrl+C sau khi có gói.
-- Mở PCAP bằng Wireshark, mở rộng Geneve header; đối chiếu VNI và port keys với `ovn-sbctl --columns=external_ids,tunnel_key list Datapath_Binding` và `ovn-sbctl --columns=logical_port,tunnel_key,chassis list Port_Binding` trên central.
-- Kiểm tra `ovn-sbctl lflow-list ls1` và `ovs-ofctl dump-flows br-int`; thử MTU 1500 với ping DF 1472 theo đề, sau đó phục hồi 1400.
+Các lệnh dưới đây chạy trong Ubuntu, sau khi đã sao chép cả `scripts/` vào `~/sdn-ovn-lab/`.
 
-Các bước trên là hướng dẫn tóm tắt; tham chiếu block lệnh chi tiết đúng Part trong tài liệu giảng viên. Thay `<NIC>` bằng tên giao diện thực tế, không gõ nguyên dấu ngoặc.
+**central:**
 
-## File nhóm cần tạo
+```bash
+cd ~/sdn-ovn-lab
+sudo bash scripts/02-overlay/central.sh
+```
 
-`central.sh`, `host1.sh`, `host2.sh`, `verify.sh`. Lưu script theo node thực thi và ghi usage trong header.
+Script tạo/reconcile `ls1`, `ls1-vm1`, `ls1-vm2` theo đề, dùng `--may-exist` và đợi đồng bộ SB. Không xóa các đối tượng đã tạo cho Part 3–5.
 
-## Minh chứng và báo cáo
+**host1:**
 
-PCAP, Wireshark Geneve header (outer IP, UDP 6081, VNI, option class 0x0102, inner IP), đối chiếu tunnel keys, câu hỏi Geneve/VXLAN và MTU.
+```bash
+cd ~/sdn-ovn-lab
+sudo bash scripts/02-overlay/host1.sh
+```
 
-- Minh chứng: [`evidence/checkpoint-02/`](../../evidence/checkpoint-02/README.md)
-- Báo cáo: [`latex_source/sections/04-geneve-overlay.tex`](../../latex_source/sections/04-geneve-overlay.tex)
-- Cập nhật [test-plan.md](../../tests/test-plan.md) và actual results sau khi chạy.
+**host2:**
+
+```bash
+cd ~/sdn-ovn-lab
+sudo bash scripts/02-overlay/host2.sh
+```
+
+Hai wrapper gọi `common/add-vm.sh` với MAC/IP/gateway chuẩn. `vm1` và `vm2` là network namespace, không phải VMware VM.
+
+## Sau khi reboot hoặc nhận bản sao VM
+
+Mở central trước rồi hai host. Kiểm tra Part 1 (`verify.sh`). Nếu `ls1` và hai logical port còn trong `ovn-nbctl show`, **không cần chạy lại central.sh**.
+
+Trên host1 và host2 (cùng một câu lệnh, tự chọn workload theo hostname):
+
+```bash
+cd ~/sdn-ovn-lab
+sudo bash scripts/02-overlay/restore-workloads.sh
+```
+
+Script tái sử dụng namespace/internal port đang tồn tại hoặc tạo phần bị mất; thiết lập lại IP/MAC/MTU 1400/gateway. Không tự xóa namespace hoặc port đang hoạt động. Nếu OVS vẫn có đúng port cũ nhưng Linux không còn device ở root hoặc namespace đích, script dừng và hướng dẫn kiểm tra. Sau khi xác nhận đúng port bị lỗi, có thể chạy lại với `--repair` để tạo lại **chỉ port đó**:
+
+```bash
+sudo bash scripts/02-overlay/restore-workloads.sh --repair
+```
+
+Không dùng `--repair` để sửa lỗi sai `iface-id`, port trùng hoặc sai chassis; xem hướng dẫn bàn giao. Chạy tuần tự, không chạy đồng thời nhiều script cho cùng workload. Script này chỉ khôi phục `vm1`/`vm2`, không khôi phục `vm3`/`vm4`, HTTP server, DHCP lease, `br-ex` IP hay các thành phần runtime của Part 3–5.
+
+## Kiểm thử
+
+Sau khi cả hai workload đã được tạo, chạy trên central rồi trên hai host:
+
+```bash
+sudo bash scripts/02-overlay/verify.sh
+```
+
+Central xác nhận port binding đúng chassis và `up=true`, đồng thời in VNI/port keys. Hai host ping xuyên overlay. Capture và minh chứng đã thu ở Part 2 vẫn giữ nguyên; không tự tạo PCAP/ảnh giả.
+
+Nếu muốn bắt lại PCAP: trên host1 chạy `sudo tcpdump -i ens37 -nn -s 0 -w /tmp/geneve.pcap udp port 6081`, trên terminal host1 khác chạy `sudo ip netns exec vm1 ping -c 10 10.0.1.20`, dừng tcpdump bằng Ctrl+C, cấp quyền đọc và SCP về Windows.
+
+Xem [hướng dẫn bàn giao](../../docs/part1-part2-handoff.md) để biết cách copy scripts và xử lý lỗi System ID.
