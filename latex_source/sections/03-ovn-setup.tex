@@ -1,18 +1,168 @@
 % !TeX root = ../report.tex
 \section{Part 1: Cài đặt và kết nối OVN}
+
 \subsection{Mục tiêu}
-Đăng ký ba node dưới dạng chassis trong SB DB và kiểm tra Geneve tunnel.
+Triển khai OVN trên ba máy ảo \texttt{central}, \texttt{host1} và
+\texttt{host2}, đăng ký cả ba chassis vào Southbound Database (SB DB)
+và kiểm tra việc tạo integration bridge cùng các cổng Geneve tunnel.
+
 \subsection{Quá trình triển khai}
 \todo{Ghi cấu hình NIC, package, NB/SB connection, external IDs và lệnh theo từng node.}
-\subsection{Kiểm thử và Checkpoint 1 (10 điểm)}
+
+\subsubsection{Cấu hình mạng underlay}
+Ba máy ảo Ubuntu Server được triển khai trên VMware Workstation.
+Mỗi máy sử dụng hai card mạng: \texttt{ens33} (NAT) để truy cập Internet
+và \texttt{ens37} (Host-only) để giao tiếp trong mạng underlay
+\texttt{192.168.56.0/24}. Địa chỉ IP tĩnh được cấu hình bằng Netplan.
+
+\begin{table}[H]
+    \centering
+    \caption{Địa chỉ IP underlay của các chassis}
+    \begin{tabularx}{\linewidth}{@{}llY@{}}
+        \toprule
+        Node & Địa chỉ IP & Vai trò \\
+        \midrule
+        central & 192.168.56.10/24 & NB DB, SB DB, ovn-northd, ovn-controller \\
+        host1 & 192.168.56.11/24 & ovn-controller và Open vSwitch \\
+        host2 & 192.168.56.12/24 & ovn-controller và Open vSwitch \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+Trước khi cài đặt OVN, thực hiện kiểm tra kết nối underlay từ central:
 \begin{lstlisting}[language=bash]
-# central
+ip -br a
+ping -c 3 192.168.56.11
+ping -c 3 192.168.56.12
+\end{lstlisting}
+Kết quả ping từ central đến host1 và host2 đều nhận đủ 3 gói phản hồi,
+với tỷ lệ mất gói 0\%. Kết quả này xác nhận kết nối underlay giữa central
+và hai chassis còn lại.
+
+\evidencefigure{checkpoint-01/underlay-connectivity.png}{Kiểm tra kết nối giữa các máy ảo qua mạng underlay}{fig:underlay-connectivity}
+\evidencefigure{checkpoint-01/underlay-host1.png}{Kiểm tra kết nối giữa các máy ảo qua mạng underlay}{fig:underlay-host1}
+\evidencefigure{checkpoint-01/underlay-host2.png}{Kiểm tra kết nối giữa các máy ảo qua mạng underlay}{fig:underlay-host2}
+
+\subsubsection{Cài đặt OVN và Open vSwitch}
+Trên central, cài các thành phần quản lý OVN và Open vSwitch:
+\begin{lstlisting}[language=bash]
+sudo apt update
+sudo apt install -y ovn-central ovn-host openvswitch-switch tcpdump
+\end{lstlisting}
+
+Trên host1 và host2, cài các thành phần xử lý mạng cùng công cụ kiểm thử:
+\begin{lstlisting}[language=bash]
+sudo apt update
+sudo apt install -y ovn-host openvswitch-switch tcpdump curl netcat-openbsd isc-dhcp-client python3
+\end{lstlisting}
+
+Kết quả kiểm tra trên central ghi nhận OVN phiên bản 24.03.8 và
+Open vSwitch phiên bản 3.3.9. Các service \texttt{ovn-central},
+\texttt{ovn-controller} và \texttt{openvswitch-switch} trên central
+đều ở trạng thái \texttt{active}.
+
+\subsubsection{Cấu hình kết nối cơ sở dữ liệu OVN}
+Trên central, cấu hình hai cơ sở dữ liệu lắng nghe trên tất cả
+interface IPv4, đúng với Step 1.2 của đề bài:
+\begin{lstlisting}[language=bash]
+sudo ovn-nbctl set-connection ptcp:6641:0.0.0.0
+sudo ovn-sbctl set-connection ptcp:6642:0.0.0.0
+sudo ss -ltnp | grep -E '6641|6642'
+\end{lstlisting}
+
+Tiến trình \texttt{ovsdb-server} lắng nghe trên hai cổng TCP:
+\texttt{0.0.0.0:6641} (Northbound DB) và
+\texttt{0.0.0.0:6642} (Southbound DB). Cấu hình này chỉ nên sử dụng
+trong môi trường lab cô lập, không mở cổng database ra Internet.
+
+\evidencefigure{checkpoint-01/database-listeners.png}{Kiểm tra các cổng lắng nghe của OVN Database trên central}{fig:database-listeners}
+
+\subsubsection{Đăng ký chassis và cấu hình Geneve}Trên mỗi node, cấu hình địa chỉ Southbound DB, giao thức đóng gói Geneve,
+địa chỉ underlay cục bộ và định danh chassis. Ví dụ trên host1:
+\begin{lstlisting}[language=bash]
+sudo ovs-vsctl set open_vswitch . \
+  external_ids:ovn-remote=tcp:192.168.56.10:6642 \
+  external_ids:ovn-encap-type=geneve \
+  external_ids:ovn-encap-ip=192.168.56.11 \
+  external_ids:system-id=host1
+sudo systemctl restart ovn-controller
+\end{lstlisting}
+
+Thực hiện tương tự trên central và host2, thay
+\texttt{ovn-encap-ip} bằng địa chỉ underlay tương ứng và
+\texttt{system-id} bằng tên của node. Cả ba node đều kết nối đến
+Southbound DB tại \texttt{192.168.56.10:6642}.
+
+\subsection{Checkpoint 1: Đăng ký chassis và kiểm tra integration bridge}
+
+\subsubsection{Kiểm tra đăng ký chassis}
+Trên central, thực hiện:
+\begin{lstlisting}[language=bash]
 sudo ovn-sbctl show
-# host1 / host2
+\end{lstlisting}
+
+\evidencefigure{checkpoint-01/chassis-registration.png}{Ba chassis được đăng ký thành công trong Southbound DB}{fig:chassis}
+
+Kết quả tại Hình~\ref{fig:chassis} cho thấy cả ba chassis
+\texttt{central}, \texttt{host1} và \texttt{host2} đã đăng ký với
+SB DB. Mỗi chassis có kiểu encapsulation \texttt{geneve} và địa chỉ IP
+khớp với cấu hình underlay ban đầu.
+
+\subsubsection{Kiểm tra integration bridge và Geneve tunnel}
+Trên host1, thực hiện:
+\begin{lstlisting}[language=bash]
 sudo ovs-vsctl show
 \end{lstlisting}
-\evidencefigure{checkpoint-01/chassis.png}{Kết quả đăng ký ba chassis}{fig:chassis}
-\evidencefigure{checkpoint-01/tunnels.png}{br-int và Geneve tunnel ports}{fig:tunnels}
-\todo{Ghi kết quả thực tế, tên chassis, encap IP và kết luận test.}
+
+\evidencefigure{checkpoint-01/ovs-geneve-ports.png}{Integration bridge và các cổng Geneve tunnel trên host1}{fig:tunnels}
+
+Hình~\ref{fig:tunnels} cho thấy bridge \texttt{br-int} đã được tạo
+với \texttt{fail\_mode: secure}. Hai cổng Geneve có địa chỉ remote IP
+lần lượt là \texttt{192.168.56.10} và \texttt{192.168.56.12},
+tương ứng với central và host2.
+
+% \begin{table}[H]
+%     \centering
+%     \caption{Tổng hợp kết quả kiểm thử Part 1}
+%     \begin{tabularx}{\linewidth}{@{}YYl@{}}
+%         \toprule
+%         Hạng mục & Kết quả thực tế & Đánh giá \\
+%         \midrule
+%         Kết nối underlay từ central & 0\% packet loss đến host1 và host2 & Pass \\
+%         NB DB và SB DB & TCP 6641 và 6642 ở trạng thái LISTEN & Pass \\
+%         Đăng ký chassis & Đủ 3 chassis với Geneve encapsulation & Pass \\
+%         Bridge và tunnel trên host1 & Có br-int và 2 cổng Geneve & Pass \\
+%         \bottomrule
+%     \end{tabularx}
+% \end{table}
+
+% Checkpoint 1 đáp ứng yêu cầu đăng ký ba chassis và tạo cổng Geneve.
+% Việc truyền lưu lượng của các workload qua overlay sẽ được kiểm chứng
+% ở Part 2.
+
 \subsection{Trả lời câu hỏi}
-\todo{Ai tạo br-int và các tunnel ports? Ánh xạ NB DB, northd, SB DB, controller và OpenFlow vào mô hình SDN.}
+\textbf{Ai tạo bridge br-int và các tunnel ports?}
+
+Tiến trình \texttt{ovn-controller} trên mỗi chassis tự động cấu hình
+Open vSwitch, tạo integration bridge \texttt{br-int} và các cổng
+Geneve tunnel dựa trên thông tin cấu hình cục bộ và dữ liệu chassis
+trong Southbound DB. Vì vậy, người quản trị không cần sử dụng lệnh
+\texttt{ovs-vsctl add-br} hoặc \texttt{ovs-vsctl add-port} để tạo
+các thành phần này trong Part 1.
+
+\textbf{Ánh xạ kiến trúc OVN vào mô hình SDN:}
+
+\begin{itemize}
+    \item \textbf{Application plane / Northbound interface:}
+    Người quản trị hoặc ứng dụng khai báo ý định mạng thông qua
+    \texttt{ovn-nbctl} và Northbound DB.
+    \item \textbf{Control plane:}
+    \texttt{ovn-northd} chuyển cấu hình mạng logic từ Northbound DB
+    thành logical flows trong Southbound DB. \texttt{ovn-controller}
+    trên từng chassis đọc dữ liệu SB DB và chuyển logical flows thành
+    các OpenFlow rules tương ứng.
+    \item \textbf{Data plane:}
+    Open vSwitch trên mỗi chassis thực thi OpenFlow rules trên
+    \texttt{br-int} để xử lý gói tin và thực hiện đóng gói Geneve
+    khi cần truyền lưu lượng giữa các chassis.
+\end{itemize}
