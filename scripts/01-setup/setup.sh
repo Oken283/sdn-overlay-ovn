@@ -28,8 +28,8 @@ if [ "$NODE" = "central" ]; then
     sudo apt install -y ovn-central ovn-host \
         openvswitch-switch tcpdump
 
-    sudo ovn-nbctl set-connection ptcp:6641:$CENTRAL_IP
-    sudo ovn-sbctl set-connection ptcp:6642:$CENTRAL_IP
+    sudo ovn-nbctl set-connection ptcp:6641:0.0.0.0
+    sudo ovn-sbctl set-connection ptcp:6642:0.0.0.0
 else
     sudo apt install -y ovn-host openvswitch-switch \
         tcpdump curl netcat-openbsd isc-dhcp-client python3
