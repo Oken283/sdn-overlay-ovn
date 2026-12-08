@@ -1,24 +1,109 @@
 % !TeX root = ../report.tex
-\section{Part 3: Logical Router, Gateway và NAT}
-\subsection{Mục tiêu và triển khai}
-\todo{Mô tả ls2, vm3, lr1, các router ports, br-ex, physnet1, public switch, gateway chassis, default route, SNAT và floating IP.}
-\subsection{Kiểm thử và Checkpoint 3 (20 điểm)}
-\begin{table}[H]
-\centering
-\caption{Kiểm thử định tuyến và NAT}
-\begin{tabularx}{\linewidth}{@{}YYY@{}}
-\toprule
-Kiểm thử & Expected theo đề & Actual \\
-\midrule
-vm1 đến vm3 & Reply, cùng host & TBD \\
-vm3 đến vm2 & Reply, cross-host & TBD \\
-vm2 đến 172.16.0.1 & SNAT 172.16.0.100 & TBD \\
-central đến 172.16.0.110 & DNAT đến vm1 & TBD \\
-\bottomrule
-\end{tabularx}
-\end{table}
-\evidencefigure{checkpoint-03/routing.png}{Kiểm tra distributed routing}{fig:routing}
-\evidencefigure{checkpoint-03/snat.png}{Capture ICMP trên br-ex thể hiện SNAT}{fig:snat}
-\evidencefigure{checkpoint-03/dnat.png}{Kiểm tra floating IP 172.16.0.110}{fig:dnat}
-\subsection{Trả lời câu hỏi}
-\todo{Giải thích vì sao ping vm1 đến vm3 không sinh Geneve, vì sao vm2 đi ra phải qua central, các NAT stage và điều kiện is\_chassis\_resident. Gắn output thực tế.}
+\section{Part 3. Định tuyến phân tán, gateway và NAT}
+\begingroup
+\newcommand{\pIIIfig}[4]{\begin{figure}[H]\centering
+\includegraphics[width=.98\linewidth,height=#2\textheight,keepaspectratio]{figures/checkpoint-03/#1.png}
+\caption{#3}\label{#4}\end{figure}}
+
+\subsection{Hai mạng nội bộ và router logic}
+Router \texttt{lr1} nối hai mạng /24. Trên \texttt{ls1}, vm1
+(10.0.1.10, host1) và vm2 (10.0.1.20, host2) dùng gateway 10.0.1.1.
+Trên \texttt{ls2}, vm3 (10.0.2.10, host1) dùng gateway 10.0.2.1.
+Hai cổng switch kiểu \texttt{router} trỏ lần lượt đến
+\texttt{lr1-ls1} và \texttt{lr1-ls2}. Hình~\ref{fig:p3-lr} ghi cấu hình
+trước khi bổ sung mạng ngoài.
+\pIIIfig{logical-router}{.29}{Hai cổng nội bộ của lr1 và địa chỉ ba workload trong Northbound DB.}{fig:p3-lr}
+
+\subsection{Kiểm thử và Checkpoint 3}
+\begin{table}[H]\centering\small
+\caption{Đối chiếu bốn phép thử với kết quả thực nghiệm}
+\begin{tabularx}{\linewidth}{@{}lYY@{}}\toprule
+Phép thử & Kỳ vọng & Quan sát \\ \midrule
+vm1 $\to$ vm3 & Khác subnet, cùng host & 3/3 phản hồi, TTL 63 \\
+vm3 $\to$ vm2 & Khác subnet, khác host & 3/3 phản hồi, có ICMP trong Geneve \\
+vm2 $\to$ 172.16.0.1 & IP nguồn sau SNAT là 172.16.0.100 & Ba cặp request/reply trên br-ex với IP đã dịch \\
+central $\to$ 172.16.0.110 & Floating IP dẫn đến vm1 & 3/3 phản hồi, luật DNAT trỏ về 10.0.1.10 \\
+\bottomrule\end{tabularx}\end{table}
+
+\clearpage
+\subsection{Đường đi của gói giữa hai subnet}
+\pIIIfig{ping}{.25}{Hai phép ping từ host1 đều nhận đủ ba phản hồi, mất gói 0\%.}{fig:routing}
+\textbf{Vì sao vm1 đến vm3 được định tuyến ngay trên host1?}
+Hai cổng \texttt{ls1-vm1} và \texttt{ls2-vm3} đều gắn với host1
+(Hình~\ref{fig:p3-gw}). Gói từ vm1 đi tới gateway 10.0.1.1.
+Các luật trên \texttt{br-int} của host1 thực hiện pipeline của lr1,
+chọn cổng ra phía ls2 rồi chuyển gói đến vm3 ngay trên host1.
+Vì vậy chính gói ICMP này không cần qua tunnel. ARP trên underlay
+vẫn có thể xuất hiện trong lúc ping.
+
+\pIIIfig{routing-geneve-capture}{.24}{Bắt gói trên ens37 của host1 khi vm3 ping vm2.}{fig:p3-geneve}
+Với vm3 đến vm2, cổng đích nằm trên host2. Trong Hình~\ref{fig:p3-geneve},
+gói ICMP bên trong đi từ 10.0.2.10 đến 10.0.1.20. Header ngoài ghi
+192.168.56.11 đến 192.168.56.12, UDP đích 6081, VNI \texttt{0x1}.
+Echo reply đi theo chiều ngược lại với VNI \texttt{0x2}.
+Ảnh xác nhận lưu lượng ICMP liên host. Việc chuyển ICMP nội bộ ở phép
+thử vm1 đến vm3 được suy ra từ port binding và kết quả ping.
+
+\clearpage
+\subsection{Mạng ngoài mô phỏng trên central}
+Bridge \texttt{br-ex} mang IP 172.16.0.1/24 của đầu ngoài.
+Trong mô hình, ánh xạ \texttt{physnet1:br-ex} nối mạng provider
+\texttt{physnet1} với bridge này qua cổng \texttt{public-localnet}.
+Trên switch \texttt{public}, cổng \texttt{public-lr1} nối tới
+\texttt{lr1-public} (172.16.0.100/24). Hai địa chỉ .1 và .100
+lần lượt là đầu kiểm thử phía ngoài và cổng ngoài của router.
+\pIIIfig{br-ex}{.31}{Trên central, br-ex có địa chỉ 172.16.0.1/24 và cờ UP, LOWER\_UP.}{fig:p3-br}
+\pIIIfig{public-switch}{.34}{Switch public có cổng localnet và cổng router nối với lr1-public.}{fig:p3-public}
+
+\clearpage
+\subsection{Gateway chassis và các luật NAT}
+\textbf{Vì sao vm2 phải đi qua central?}
+Cổng \texttt{lr1-public} chọn central làm gateway chassis với độ ưu
+tiên 10. Southbound DB ghi nhận cổng chuyển hướng
+\texttt{cr-lr1-public} trên central, còn \texttt{ls1-vm2} trên host2.
+Vì vậy lưu lượng của vm2 ra mạng provider đi qua Geneve từ host2 đến
+central. Tại đây OVN thực hiện SNAT rồi đưa gói ra \texttt{br-ex}.
+Router cũng có tuyến mặc định qua 172.16.0.1. Riêng khi ping chính
+172.16.0.1, địa chỉ đích thuộc mạng 172.16.0.0/24 nối trực tiếp.
+\pIIIfig{gateway-chassis-and-default-route}{.34}{Gateway priority 10, tuyến mặc định và vị trí các cổng trong Southbound DB.}{fig:p3-gw}
+\pIIIfig{nat-rules}{.14}{Hai luật NAT được khai báo trên lr1.}{fig:p3-rules}
+Luật \texttt{snat} dùng 172.16.0.100 cho dải 10.0.0.0/16.
+Luật \texttt{dnat\_and\_snat} dành riêng 172.16.0.110 cho vm1
+(10.0.1.10). Vì vm1 có ánh xạ riêng, phép thử SNAT chung sử dụng vm2.
+
+\clearpage
+\subsection{Minh chứng SNAT và floating IP}
+\pIIIfig{snat-tcpdump}{.23}{ICMP trên br-ex có nguồn 172.16.0.100 sau SNAT.}{fig:snat}
+Với phép thử từ vm2 đến 172.16.0.1, tcpdump trên central ghi ba
+echo request từ 172.16.0.100 đến 172.16.0.1 và ba echo reply theo
+chiều ngược lại (cùng ICMP ID 6757, số thứ tự 1--3).
+Điểm bắt gói ở phía ngoài nên ảnh thể hiện địa chỉ sau dịch.
+Lệnh ping nguồn trên vm2 không xuất hiện trong khung hình.
+
+\pIIIfig{dnat-ping}{.23}{Central ping floating IP 172.16.0.110 và nhận đủ ba phản hồi.}{fig:dnat}
+Khi central gửi gói đến 172.16.0.110, luật trong Hình~\ref{fig:p3-rules}
+và hành động \texttt{ct\_dnat(10.0.1.10)} trong Hình~\ref{fig:p3-flows}
+xác định vm1 là đích nội bộ. Central nhận phản hồi với địa chỉ nguồn
+172.16.0.110, TTL 63 và tỷ lệ mất gói 0\%. Kết quả ping được đối
+chiếu với luật dịch để xác định workload phía sau floating IP.
+
+\clearpage
+\subsection{Các stage NAT trong pipeline của lr1}
+\pIIIfig{nat-logical-flows}{.43}{Kết quả lọc logical flow của lr1 theo snat và dnat.}{fig:p3-flows}
+\begin{itemize}
+\item \texttt{lr\_in\_dnat} khớp đích 172.16.0.110 trên cổng ngoài và
+thực hiện \texttt{ct\_dnat(10.0.1.10)} trước khi chuyển gói đến vm1.
+\item \texttt{lr\_out\_snat} xử lý chiều ra. Luật ưu tiên 145 dịch
+nguồn thuộc 10.0.0.0/16 sang 172.16.0.100. Luật cụ thể cho
+10.0.1.10 có ưu tiên 161 và dùng 172.16.0.110.
+\item \texttt{lr\_in\_unsnat} và \texttt{lr\_out\_undnat} dùng trạng
+thái conntrack để đảo phép dịch cho lưu lượng phản hồi. Ảnh cũng
+ghi các stage hỗ trợ như \texttt{lr\_out\_post\_undnat} và
+\texttt{lr\_out\_post\_snat}.
+\end{itemize}
+\textbf{Vì sao flow kiểm tra \texttt{is\_chassis\_resident}?}
+Điều kiện này kiểm tra chassis hiện tại có giữ cổng
+\texttt{cr-lr1-public} hay không. Trong lần đo, central giữ cổng đó.
+Các flow NAT có điều kiện trên vì vậy thực hiện phép dịch tại central,
+nơi kết nối với provider và theo dõi trạng thái của hai chiều kết nối.
+\endgroup
