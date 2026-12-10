@@ -1,17 +1,32 @@
 % !TeX root = ../report.tex
 \section{Troubleshooting và cleanup}
 \subsection{Các sự cố gặp phải}
-\todo{Ghi những lỗi thật, node, triệu chứng, nguyên nhân, lệnh debug, cách sửa và kết quả kiểm thử lại. Không mô tả lỗi giả.}
-\begin{table}[H]
-\centering
-\caption{Nhật ký sự cố thực nghiệm}
-\begin{tabularx}{\linewidth}{@{}YYYY@{}}
-\toprule
-Node/bước & Triệu chứng & Nguyên nhân/cách sửa & Kiểm tra lại \\
-\midrule
-2 &  & TBD & TBD \\
-\bottomrule
-\end{tabularx}
-\end{table}
-\subsection{Cleanup}
-\todo{Ghi quy trình dừng dịch vụ, xóa namespace/port và các đối tượng OVN do lab tạo sau khi thu thập minh chứng. Nếu chưa cleanup, ghi rõ.}
+\begin{table}[H]\centering\small
+\caption{Triệu chứng, nguyên nhân và kết quả kiểm tra lại trong lab}
+\begin{tabularx}{\linewidth}{@{}lYY@{}}\toprule
+Vị trí & Triệu chứng và chẩn đoán & Xử lý và kiểm tra lại \\ \midrule
+Part 2, host1/2 &
+Hai controller báo connected nhưng local bindings trống. Log báo IP Geneve .11 và .12 đã thuộc chassis khác với system-id đang đăng ký. &
+Đối chiếu system-id, IP tunnel và danh sách chassis. Sau khi sửa nhầm lẫn giữa central và host1, Southbound ghi nhận vm1 trên host1, vm2 trên host2; bản bắt gói có ICMP hai chiều giữa hai host. \\
+Part 4, central &
+\texttt{pg-list} báo unknown command. Lần chạy lại \texttt{pg-add} báo vi phạm ràng buộc vì tên nhóm đã tồn tại. &
+Dùng \texttt{list Port\_Group pg\_web}. UUID của ls2-vm3 xuất hiện trong trường ports, còn \texttt{acl-list} trả về đủ ba luật. \\
+Part 5, central &
+Biến dùng để tra DHCP chứa cả UUID và chuỗi CIDR trong ngoặc, nên truy vấn dòng báo \texttt{no row}. &
+Tách trường UUID trước khi truy vấn. Kết quả phía client xác nhận DHCPACK từ 10.0.2.1 và địa chỉ 10.0.2.20/24. \\
+Part 5, host2 &
+Web server thoát vì namespace vm2 chưa tồn tại. Sau khi khôi phục, lần thử ngay sau khi bật server vẫn báo lỗi kết nối. &
+Chạy script khôi phục trên host2. Kiểm tra lại listener tại 10.0.1.20:80, rồi curl từ vm2 và vm4; cả hai nhận \texttt{served by vm2}. \\
+\bottomrule\end{tabularx}\end{table}
+
+Các lệnh dưới đây phân biệt ba lớp trạng thái khi chẩn đoán: cấu hình
+Northbound, binding trong Southbound và tiến trình dịch vụ trong namespace.
+\begin{lstlisting}[language=bash]
+# central
+sudo ovn-nbctl --columns=name,ports list Port_Group pg_web
+sudo ovn-sbctl show
+# host2
+sudo ip netns list
+sudo ip netns exec vm2 ss -lnt
+sudo ip netns exec vm4 curl -fsS -m 3 http://10.0.1.20/
+\end{lstlisting}

@@ -1,26 +1,62 @@
 % !TeX root = ../report.tex
 \section{Part 4: Distributed Firewall và ACL}
-\subsection{Mục tiêu và triển khai}
-\todo{Mô tả HTTP/80, TCP/2222 trên vm3, baseline, pg\_web, priority 1000 default deny có log, priority 1001 allow-related HTTP và ICMP từ vm1.}
-\subsection{Kiểm thử và Checkpoint 4 (20 điểm)}
-\begin{table}[H]
-\centering
-\caption{Bảng kiểm thử ACL sau khi áp dụng}
-\begin{tabularx}{\linewidth}{@{}YYY@{}}
-\toprule
-Kiểm thử & Expected theo đề & Actual \\
-\midrule
-HTTP vm2 đến vm3 & 200 & TBD \\
-TCP/2222 vm2 đến vm3 & Timeout & TBD \\
-Ping vm2 đến vm3 & 100\% loss & TBD \\
-Ping vm1 đến vm3 & Reply & TBD \\
-Ping vm3 đến vm2 & Reply & TBD \\
-\bottomrule
-\end{tabularx}
-\end{table}
-\evidencefigure{checkpoint-04/acl-tests.png}{Kết quả kiểm thử ACL thực tế}{fig:acl-tests}
-\evidencefigure{checkpoint-04/web-deny.png}{Log web-deny trên host1}{fig:web-deny}
-\todo{Ghi baseline, trạng thái conntrack, một dòng log deny và luật from-lport bổ sung kèm kết quả thử nghiệm.}
-\subsection{Trả lời câu hỏi}
-\todo{So sánh from-lport và to-lport; viết from-lport ACL chặn vm2 đến vm3 TCP/2222 tại nguồn.}
-\todo{Vì sao ACL vm3 chạy trên host1? Lợi ích so với firewall tập trung? Phân biệt allow và allow-related; giải thích chiều vm3 đến vm2.}
+\subsection{Dịch vụ và chính sách trên cổng của vm3}
+Trước khi bật ACL, vm2 trên host2 truy cập được cả hai dịch vụ của vm3
+(10.0.2.10, host1). HTTP trả mã 200, kết nối TCP đến cổng 2222 thành công
+và cả hai gói ping đều nhận phản hồi. Kết quả này xác nhận đường truyền và
+dịch vụ đang hoạt động trước khi áp dụng chính sách.
+\evidencefigure{checkpoint-04/baseline-vm2.png}{Ba phép thử từ vm2 trước khi bật ACL.}{fig:acl-base}
+
+Trên central, UUID của cổng \texttt{ls2-vm3} trùng với UUID trong
+trường \texttt{ports} của nhóm \texttt{pg\_web}. Hai luật
+\texttt{to-lport} ưu tiên 1001 cho phép TCP đến cổng 80 và ICMP từ
+10.0.1.10 bằng \texttt{allow-related}. Luật ưu tiên 1000 chặn phần IPv4
+còn lại đi vào nhóm, đồng thời ghi log tên \texttt{web-deny} ở mức warning.
+\evidencefigure{checkpoint-04/acl-rules.png}{Thành viên của pg\_web và ba ACL trên central.}{fig:acl-pg}
+
+\subsection{Kiểm thử và Checkpoint 4}
+\begin{table}[H]\centering
+\caption{Kết quả đo sau khi bật ACL cho vm3}
+\begin{tabularx}{\linewidth}{@{}YYY@{}}\toprule
+Phép thử & Kỳ vọng & Quan sát \\ \midrule
+vm2 đến vm3, HTTP & Cho phép & HTTP 200 \\
+vm2 đến vm3, TCP/2222 & Chặn & nc báo timed out \\
+vm2 ping vm3 & Chặn & Gửi 2, nhận 0 (mất 100\%) \\
+vm1 ping vm3 & Cho phép & Gửi 2, nhận 2 (mất 0\%) \\
+vm3 ping vm2 & Cho phép chiều về & Gửi 2, nhận 2 (mất 0\%) \\
+\bottomrule\end{tabularx}\end{table}
+\evidencefigure{checkpoint-04/acl-tests-vm2.png}{Ba phép thử từ vm2 sau khi áp dụng ACL.}{fig:acl-tests}
+\evidencefigure{checkpoint-04/acl-tests-vm1-vm3.png}{Hai phép ping được phép, khởi tạo lần lượt từ vm1 và vm3.}{fig:acl-pings}
+
+\subsection{Đối chiếu với log và conntrack}
+Trên host1, lúc 15:01:04.239 UTC ngày 08/12/2026, log
+\texttt{web-deny} ghi một gói TCP SYN từ 10.0.1.20:38870 đến
+10.0.2.10:2222, hướng \texttt{to-lport}, kết quả \texttt{drop}.
+Hai bản ghi ICMP phía dưới có cùng cặp IP, type 8, code 0.
+Như vậy cả timeout của nc và mất gói ping đều có sự kiện chặn tương ứng.
+\evidencefigure{checkpoint-04/web-deny-log.png}{Log trên host1 ghi các gói TCP SYN và ICMP echo request bị chặn.}{fig:web-deny}
+Ở phép thử được phép, conntrack trên host1 ghi ICMP ID 6636 trong zone 8.
+Chiều gốc từ 10.0.1.10 đến 10.0.2.10 là echo request (type 8);
+chiều trả lời từ 10.0.2.10 về 10.0.1.10 là echo reply (type 0).
+\evidencefigure{checkpoint-04/contrack.png}{Cặp orig và reply của phép ping vm1 đến vm3.}{fig:acl-ct}
+
+\subsection{Giải thích chính sách}
+\texttt{to-lport} xét gói đi tới cổng đích, còn \texttt{from-lport}
+xét gói rời cổng nguồn. Vì vm3 gắn với host1, ACL của nhóm được thực thi
+tại phía cổng đích trên host1. Cách đặt firewall này cho phép các host
+thực thi cùng chính sách tại chỗ và tránh đưa lưu lượng nội bộ qua một
+firewall tập trung.
+
+\texttt{allow} cho phép gói khớp điều kiện; \texttt{allow-related}
+còn cho phép lưu lượng phản hồi và liên quan dựa trên trạng thái kết nối.
+Echo request do vm3 khởi tạo đi ra khỏi cổng của vm3. Khi echo reply
+từ vm2 quay về, conntrack nhận diện chiều trả lời. Điều này giải thích
+vì sao vm3 ping được vm2 dù vm2 chủ động ping vm3 thì mất cả hai gói.
+
+Để chặn TCP/2222 ngay tại nguồn, có thể đặt luật sau trên ls1. Đây là
+lời giải cho câu hỏi mở rộng. Năm phép đo ở trên kiểm tra chính sách
+\texttt{to-lport} của nhóm.
+\begin{lstlisting}[language=bash]
+sudo ovn-nbctl --may-exist acl-add ls1 from-lport 1100 \
+  'inport == "ls1-vm2" && ip4.dst == 10.0.2.10 && tcp.dst == 2222' drop
+\end{lstlisting}

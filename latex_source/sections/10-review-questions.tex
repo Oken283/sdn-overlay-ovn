@@ -1,13 +1,57 @@
 % !TeX root = ../report.tex
 \section{Trả lời Review Questions}
 \subsection{Câu 1: Đường đi ICMP từ vm2 ra outside}
-\evidencefigure{architecture/icmp-packet-path.png}{Đường đi ICMP từ vm2 đến 172.16.0.1}{fig:icmp-path}
-\todo{TV2: Chỉ ra chassis, nơi routing, Geneve encapsulation/decapsulation và NAT.}
+Vm2 gửi gói IP từ 10.0.1.20 tới 172.16.0.1, với MAC đích của gateway
+10.0.1.1. Trên host2, pipeline phân tán của lr1 chọn cổng lr1-public:
+đích thuộc mạng 172.16.0.0/24 nối trực tiếp. Bản ghi
+\texttt{cr-lr1-public} đặt trên central nên host2 chuyển gói tới chassis
+này bằng Geneve, IP ngoài 192.168.56.12 đến 192.168.56.10.
+Central gỡ tunnel, xử lý SNAT ở cổng gateway và đưa gói qua switch
+public tới br-ex. Tại đây tcpdump quan sát nguồn 172.16.0.100,
+đích 172.16.0.1. Echo reply đi về 172.16.0.100; conntrack trên central
+đảo phép dịch, sau đó gói trở về vm2 trên host2. Host1 không nằm trên
+đường đi của phép thử này.
+
 \subsection{Câu 2: Vai trò hai cơ sở dữ liệu OVN}
-\todo{TV1: Vì sao ovn-northd dịch NB sang SB thay vì từng ovn-controller đọc NB trực tiếp?}
+Northbound lưu ý định quản trị: switch, router, cổng, ACL và NAT.
+\texttt{ovn-northd} biên dịch mô hình này thành logical flow và datapath
+trong Southbound. Southbound còn lưu trạng thái vận hành như chassis và
+port binding do các controller cập nhật. Vì vậy một thay đổi như thêm
+luật web-deny được biên dịch thành chính sách logic chung. Controller
+trên mỗi host kết hợp chính sách liên quan với vị trí cổng và tunnel
+cục bộ để lập trình OVS. Nếu từng host tự đọc và dịch toàn bộ Northbound,
+chúng phải lặp lại phép biên dịch và vẫn cần một cơ chế trao đổi vị trí
+cổng để chuyển tiếp giữa các chassis.
+
 \subsection{Câu 3: So sánh OVN và POX}
-\todo{TV1: Ai ghi OpenFlow rules trong từng thiết kế? Thiết kế nào mở rộng tốt hơn đến 1.000 hypervisor, vì sao?}
+Trong bài dùng POX, ứng dụng controller quyết định hành vi của switch
+và gửi bản tin OpenFlow FlowMod xuống switch mà nó điều khiển. Với OVN,
+northd sinh logical flow; tiến trình \texttt{ovn-controller} trên từng
+hypervisor mới là thành phần ghi OpenFlow vào \texttt{br-int} cục bộ.
+Với 1.000 hypervisor, kiến trúc OVN phù hợp hơn mô hình một tiến trình
+POX của bài: công việc lập trình switch được chia cho các host và gói
+thông thường được xử lý tại datapath. Đây là so sánh kiến trúc. Mô hình
+ba máy chưa đo thông lượng ở quy mô đó; tốc độ cập nhật Southbound và
+thời gian hội tụ vẫn là các yếu tố cần đánh giá.
+
 \subsection{Câu 4: Geneve so với VXLAN}
-\todo{TV1: Vì sao OVN dùng Geneve mặc định và tính năng nào bị ảnh hưởng nếu chỉ dùng plain VXLAN?}
+Khi gói đi qua tunnel, chassis nhận cần biết cả datapath logic lẫn
+ngữ cảnh cổng. Geneve mang khóa datapath trong VNI và mang khóa cổng
+vào, cổng ra trong tùy chọn OVN (class \texttt{0x0102}, type
+\texttt{0x80}). Chassis đích dựa vào đó để tiếp tục pipeline tại đúng
+cổng. VXLAN thuần có VNI nhưng thiếu trường tùy chọn tương đương.
+Nếu chỉ thay header của đường hầm trong lab, việc truyền nguyên ngữ
+cảnh cổng qua host sẽ bị mất; các bước phụ thuộc cổng, chẳng hạn chọn
+đúng cổng ra để xét ACL, cần cơ chế biểu diễn khác.\footnote{OVN,
+\textit{ovn-architecture(7)}, phần Tunnel Encapsulations,
+\url{https://www.ovn.org/support/dist-docs/ovn-architecture.7.html}.}
+
 \subsection{Câu 5: Thiết bị mạng phân tán}
-\todo{TV2: Nêu một tính năng trong lab thay thế appliance truyền thống và một rủi ro của mô hình phân tán trên mọi host.}
+ACL của pg\_web thực hiện chức năng firewall ngay trên host1, nơi
+đặt vm3. Từ host2, vm2 vẫn truy cập HTTP/80 được nhưng TCP/2222 hết
+thời gian chờ; log tại host1 ghi đúng gói SYN bị chặn. Lưu lượng nội
+bộ không phải qua một thiết bị firewall riêng. Rủi ro của mô hình này
+là sai lệch trạng thái giữa các host khi một controller mất kết nối:
+host đó có thể tiếp tục dùng flow cũ trong lúc host khác đã áp dụng
+chính sách mới. Khi kiểm tra cần đối chiếu cấu hình NB, binding SB và
+flow thực tế tại chính host đang giữ cổng.
