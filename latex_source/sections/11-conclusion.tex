@@ -1,3 +1,30 @@
 % !TeX root = ../report.tex
 \section{Kết luận}
-\todo{Tóm tắt các checkpoint thực sự hoàn thành, kết quả nổi bật, phần chưa đạt hoặc hạn chế và bài học. Không tuyên bố thành công nếu chưa kiểm thử.}
+Trên ba máy VMware, nhóm triển khai overlay OVN với central giữ cơ sở
+dữ liệu và vai trò gateway; host1, host2 chạy workload. Minh chứng
+của hai checkpoint đầu gồm danh sách chassis, các cổng Geneve, bản bắt
+gói và bảng tunnel key. Có thể lần theo cùng một gói ở hai lớp: IP ngoài
+xác định cặp chassis, còn IP trong và metadata Geneve xác định lưu lượng
+và ngữ cảnh chuyển tiếp của workload.
+
+Ở Checkpoint 3, cả hai phép ping liên subnet (cùng host và khác host)
+đều nhận đủ 3/3 phản hồi. Khi đi ra mạng mô phỏng, tcpdump trên br-ex
+ghi nguồn sau SNAT là 172.16.0.100. Theo chiều vào, central nhận 3/3
+phản hồi từ floating IP 172.16.0.110; luật DNAT ánh xạ IP này đến vm1.
+
+Ở Checkpoint 4, cả năm phép thử khớp chính sách. Đáng chú ý, cùng cặp
+vm2 và vm3 nhưng chiều khởi tạo quyết định kết quả ping: từ vm2 bị
+chặn, từ vm3 nhận đủ hai phản hồi. Log web-deny trên host1 xác nhận
+quyết định drop. Ở Checkpoint 5, vm4 nhận DHCPACK cho 10.0.2.20 và
+default route qua 10.0.2.1. Trong mười yêu cầu HTTP đến VIP, vm1 trả
+lời ba lần và vm2 bảy lần; conntrack cho thấy ánh xạ đến cả hai backend.
+
+Bản \texttt{ovn-trace --summary} xác định gói từ vm2 đi qua ls1, lr1
+và bị chặn ở phía cổng vm3 trên ls2. Bản \texttt{--detailed} có chú thích
+từng bảng vẫn cần bổ sung cho hạng mục trace. Chưa có capture underlay
+trong lượt cấp DHCP để xác nhận trực tiếp tính cục bộ của trao đổi này.
+
+Bài học chẩn đoán rõ nhất xuất hiện khi khôi phục vm2: cổng logic có
+thể đã tồn tại trong OVN trong khi namespace hoặc tiến trình HTTP chưa
+sẵn sàng. Kiểm tra listener ngay trong workload, thử truy cập từ client,
+rồi mới thử VIP giúp phân biệt lỗi dịch vụ với lỗi chuyển tiếp.

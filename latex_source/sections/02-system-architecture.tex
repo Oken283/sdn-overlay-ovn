@@ -3,78 +3,74 @@
 \section{Kiến trúc và môi trường thực nghiệm}
 
 \subsection{Kiến trúc OVN}
-\todo{Vẽ sơ đồ NB DB, ovn-northd, SB DB, ovn-controller, OVS br-int; giải thích application/control/data plane.}
-OVN (Open Virtual Network) cung cấp cơ chế xây dựng logical network trên Open vSwitch (OVS). Người quản trị khai báo cấu hình mạng ở Northbound Database (NB DB); OVN tự chuyển cấu hình này thành các logical flow và quy tắc chuyển tiếp trên từng chassis \cite{labhandout}.
-\evidencefigure{architecture/ovn-architecture.png}{Kiến trúc OVN và các mặt phẳng SDN}{fig:ovn-architecture}
-Hình~\ref{fig:ovn-architecture} minh họa quá trình chuyển ý định mạng thành quy tắc chuyển tiếp. Các thành phần được ánh xạ vào mô hình SDN như sau:
-\begin{itemize}[nosep]
-    \item \textbf{Application plane:} người quản trị hoặc ứng dụng khai báo logical switch, logical router và ACL thông qua \texttt{ovn-nbctl} và giao diện Northbound.
-    \item \textbf{Control plane:} NB DB lưu ý định mạng; \texttt{ovn-northd} chuyển ý định đó thành logical flow trong Southbound Database (SB DB). SB DB đồng thời lưu thông tin chassis và port binding. Trên mỗi chassis, \texttt{ovn-controller} đọc thông tin cần thiết từ SB DB và cài đặt OpenFlow rules vào OVS cục bộ.
-    \item \textbf{Data plane:} integration bridge \texttt{br-int} trên mỗi chassis thực hiện chuyển tiếp dựa trên OpenFlow rules. Lưu lượng giữa các chassis được đóng gói bằng Geneve qua mạng underlay (UDP 6081).
-\end{itemize}
-Nhờ đó, các chức năng mạng logic được thực thi phân tán trên từng chassis.
+Open Virtual Network (OVN) là hệ thống cung cấp mạng ảo trên nền Open vSwitch (OVS). Thay vì cấu hình từng switch vật lý hoặc từng host riêng lẻ, người quản trị khai báo ý định mạng ở Northbound Database (NB DB). Các thành phần OVN dịch ý định đó thành logical flow, OpenFlow rule và cơ chế encapsulation để thực thi trên các chassis.
 
-\subsection{Môi trường lab}
-Lab được triển khai trên VMware Workstation với ba máy ảo Ubuntu Server. Hai card mạng của mỗi VM đảm nhiệm hai chức năng: \texttt{ens33} sử dụng NAT để tải và cài đặt package; \texttt{ens37} sử dụng Host-only để kết nối ba chassis trên mạng underlay \texttt{192.168.56.0/24}. Các địa chỉ underlay được cấu hình tĩnh bằng Netplan.
+\subsection{Môi trường thực nghiệm}
+Lab được triển khai trên VMware Workstation với ba máy ảo Ubuntu Server. Mỗi máy sử dụng hai network adapter: \texttt{ens33} ở chế độ NAT để truy cập Internet và cài package; \texttt{ens37} ở chế độ Host-only để kết nối các chassis qua mạng underlay \texttt{192.168.56.0/24}. Tên interface được xác nhận bằng \texttt{ip -br a}; các địa chỉ underlay được cấu hình tĩnh.
 
 \begin{table}[H]
 \centering
-\caption{Địa chỉ và vai trò dự kiến theo đề bài}
-\begin{tabularx}{\linewidth}{@{}llY@{}}
+\caption{Địa chỉ underlay và vai trò của các node}
+\label{tab:underlay-nodes}
+\begin{tabularx}{\linewidth}{@{}l l Y@{}}
 \toprule
-Node & Underlay IP & Vai trò \\
+Node & Underlay IP (\texttt{ens37}) & Vai trò trong lab \\
 \midrule
-central & 192.168.56.10 & NB/SB DB, ovn-northd, ovn-controller, gateway chassis \\
- host1 & 192.168.56.11 & ovn-controller; vm1, vm3 \\
- host2 & 192.168.56.12 & ovn-controller; vm2, vm4 \\
+\texttt{central} & \texttt{192.168.56.10/24} & NB DB, SB DB, \texttt{ovn-northd}, \texttt{ovn-controller}; gateway chassis ở Part 3 \\
+\texttt{host1} & \texttt{192.168.56.11/24} & Chassis chạy \texttt{ovn-controller}; host của \texttt{vm1} và \texttt{vm3} \\
+\texttt{host2} & \texttt{192.168.56.12/24} & Chassis chạy \texttt{ovn-controller}; host của \texttt{vm2} và \texttt{vm4} \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \begin{table}[H]
 \centering
-\caption{Thông số phần mềm và cấu hình tài nguyên của lab}
+\caption{Phiên bản phần mềm được ghi nhận trong quá trình thực nghiệm}
 \begin{tabularx}{\linewidth}{@{}lY@{}}
 \toprule
-Thành phần & Thông số \\
+Thành phần & Phiên bản / cấu hình \\
 \midrule
-Hypervisor & VMware Workstation\\
-Ubuntu Server & 24.04.3 LTS\\
-OVN & 24.03.8 \\
-Open vSwitch & 3.3.9 \\
-Tài nguyên central & 2 vCPU, 2 GB RAM \\
-Tài nguyên host1, host2 & 1 vCPU, 1 GB RAM mỗi máy \\
-NIC NAT & ens33; địa chỉ cấp qua DHCP \\
-NIC Host-only & ens37; địa chỉ tĩnh trên 192.168.56.0/24 \\
-% Công cụ & PowerShell/SSH, tcpdump, Wireshark, Git\\
+Hypervisor & VMware Workstation trên máy Windows \\
+Hệ điều hành & Ubuntu Server 24.04.3 LTS (ghi nhận trên central) \\
+OVN & 24.03.8 (ghi nhận bằng \texttt{ovn-controller --version} trên central) \\
+Open vSwitch & 3.3.9 (ghi nhận bằng \texttt{ovs-vsctl --version}) \\
+NIC NAT & \texttt{ens33}, địa chỉ được cấp qua DHCP \\
+NIC Host-only & \texttt{ens37}, địa chỉ tĩnh trong mạng \texttt{192.168.56.0/24} \\
+Công cụ kiểm thử & PowerShell/SSH, \texttt{ping}, \texttt{tcpdump}, Wireshark, \texttt{ovs-vsctl}, \texttt{ovn-nbctl}, \texttt{ovn-sbctl}, XeLaTeX \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \subsection{Logical topology}
-\notecite{Topology đích gồm hai logical switch nội bộ, một distributed logical router, một public switch và bốn workload.}
-%  Đây là thiết kế theo đề bài cho Part 2--5, chưa phải kết quả thực nghiệm của Part 1.
+Topology của đồ án gồm hai logical switch nội bộ \texttt{ls1}, \texttt{ls2}; một distributed logical router \texttt{lr1}; public logical switch; và bốn workload dạng Linux network namespace. Khác với ba máy ảo VMware đóng vai trò chassis, các tên \texttt{vm1}--\texttt{vm4} không phải máy ảo VMware riêng: mỗi workload là network namespace được kết nối vào \texttt{br-int} thông qua OVS internal port.
+
 \begin{table}[H]
 \centering
-\caption{Workload theo thiết kế đề bài}
-\begin{tabularx}{\linewidth}{@{}lllYl@{}}
+\caption{Workload và địa chỉ theo thiết kế của đề bài}
+\begin{tabularx}{\linewidth}{@{}l l l l Y@{}}
 \toprule
-VM & Host & Switch & MAC & IP \\
+Workload & Host & Switch & MAC & Địa chỉ IPv4 \\
 \midrule
-vm1 & host1 & ls1 & 00:00:00:00:01:10 & 10.0.1.10 \\
-vm2 & host2 & ls1 & 00:00:00:00:01:20 & 10.0.1.20 \\
-vm3 & host1 & ls2 & 00:00:00:00:02:10 & 10.0.2.10 \\
-vm4 & host2 & ls2 & 00:00:00:00:02:20 & 10.0.2.20 (DHCP) \\
+\texttt{vm1} & host1 & ls1 & \texttt{00:00:00:00:01:10} & \texttt{10.0.1.10/24} \\
+\texttt{vm2} & host2 & ls1 & \texttt{00:00:00:00:01:20} & \texttt{10.0.1.20/24} \\
+\texttt{vm3} & host1 & ls2 & \texttt{00:00:00:00:02:10} & \texttt{10.0.2.10/24} \\
+\texttt{vm4} & host2 & ls2 & \texttt{00:00:00:00:02:20} & \texttt{10.0.2.20/24} (DHCP) \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\evidencefigure{architecture/logical-topology.png}{Topology logical switch, router, gateway và workload}{fig:logical-topology}
+\begin{table}[H]
+\centering
+\caption{Các cổng của logical router và mạng public}
+\begin{tabularx}{\linewidth}{@{}l l Y@{}}
+\toprule
+Router port & Địa chỉ & Kết nối \\
+\midrule
+\texttt{lr1-ls1} & \texttt{10.0.1.1/24} & Logical switch \texttt{ls1} \\
+\texttt{lr1-ls2} & \texttt{10.0.2.1/24} & Logical switch \texttt{ls2} \\
+\texttt{lr1-public} & \texttt{172.16.0.100/24} & Logical switch \texttt{public}; gateway chassis \texttt{central} \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
-\begin{itemize}[nosep]
-    \item \texttt{ls1} kết nối vm1 và vm2; \texttt{ls2} kết nối vm3 và vm4. Workload cùng switch giao tiếp ở lớp 2 dù nằm trên hai host khác nhau.
-    \item \texttt{lr1} định tuyến phân tán giữa hai subnet qua 10.0.1.1 và 10.0.2.1.
-    \item \texttt{public} nối cổng gateway của lr1 với \texttt{br-ex} (172.16.0.1/24) trên central qua localnet port và ánh xạ \texttt{physnet1:br-ex}. SNAT dùng 172.16.0.100; floating IP 172.16.0.110 ánh xạ đến vm1 tại gateway chassis central.
-    \item vm1--vm4 là Linux network namespace kết nối OVS qua internal port. Part 4 áp dụng ACL cho vm3; Part 5 cấp DHCP cho vm4 và cấu hình load balancer VIP 10.0.100.100:80 với backend vm1, vm2.
-\end{itemize}
-
+Mạng public được mô phỏng bằng OVS bridge \texttt{br-ex} trên central. Địa chỉ của bridge là \texttt{172.16.0.1/24}. Logical switch \texttt{public} nối với bridge này thông qua localnet port và bridge mapping \texttt{physnet1:br-ex}. Router \texttt{lr1} sử dụng default route qua \texttt{172.16.0.1}; SNAT sử dụng địa chỉ \texttt{172.16.0.100}, còn floating IP \texttt{172.16.0.110} được ánh xạ đến \texttt{vm1} (\texttt{10.0.1.10}).

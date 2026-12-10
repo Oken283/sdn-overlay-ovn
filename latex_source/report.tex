@@ -69,6 +69,26 @@
     \caption{#2}\label{#3}
   \end{figure}%
 }
+% Portrait variant: rotate the image 90 degrees clockwise.
+\newcommand{\evidencefigureportrait}[3]{%
+  \clearpage
+  \begin{figure}[p]
+    \centering
+    \vfill
+    \IfFileExists{figures/#1}{%
+      \rotatebox{90}{%
+        \includegraphics[width=0.88\textheight,height=0.90\textwidth,keepaspectratio]{figures/#1}%
+      }%
+    }{%
+      \fbox{\parbox[c][2.4cm][c]{0.87\linewidth}{\centering
+        \textcolor{todocolor}{\textbf{TODO: Thêm hình minh chứng}}\\[3pt]
+        \nolinkurl{figures/#1}}}%
+    }%
+    \vfill
+    \caption{#2}\label{#3}
+  \end{figure}%
+  \clearpage
+}
 
 \begin{document}
 \input{sections/00-cover}
@@ -81,7 +101,7 @@
 \pagenumbering{arabic}
 
 \input{sections/01-introduction}
-\input{sections/02-system-architecture}
+% \input{sections/02-system-architecture}
 \input{sections/03-ovn-setup}
 \input{sections/04-geneve-overlay}
 \input{sections/05-routing-nat}

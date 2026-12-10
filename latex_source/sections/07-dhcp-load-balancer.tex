@@ -1,27 +1,57 @@
 % !TeX root = ../report.tex
 \section{Part 5: Native DHCP và L4 Load Balancer}
-\subsection{Mục tiêu và triển khai}
-\todo{Mô tả DHCP Options và binding cho vm4, hai HTTP backend vm1/vm2, lb-web VIP 10.0.100.100:80 được gắn ls2.}
-\subsection{Kiểm thử và Checkpoint 5 (15 điểm)}
-\begin{table}[H]
-\centering
-\caption{Kiểm thử dịch vụ mạng}
-\begin{tabularx}{\linewidth}{@{}YYY@{}}
-\toprule
-Kiểm thử & Expected theo đề & Actual \\
-\midrule
-DHCP lease vm4 & 10.0.2.20/24 & TBD \\
-Default gateway & 10.0.2.1 & TBD \\
-DHCP over Geneve & Không rời host & TBD \\
-Requests tới VIP & Hai backend nhận request & TBD \\
-Conntrack & VIP đến backend & TBD \\
-\bottomrule
-\end{tabularx}
-\end{table}
-\evidencefigure{checkpoint-05/dhcp.png}{DHCP lease và địa chỉ của vm4}{fig:dhcp}
-\evidencefigure{checkpoint-05/load-balancer.png}{Phân phối request tới hai backend}{fig:load-balancer}
-\evidencefigure{checkpoint-05/conntrack.png}{Conntrack entries cho VIP}{fig:lb-conntrack}
-\todo{Ghi số request mỗi backend và các entry thật; nếu làm backend failure thì ghi rõ đây là phần optional.}
-\subsection{Trả lời câu hỏi}
-\todo{IP DHCP đến từ đâu? Dynamic addresses với other\_config:subnet thay đổi điều gì?}
-\todo{Vì sao VIP ngoài subnet vẫn hoạt động? Rewrite ở stage nào, host nào? Header fields quyết định backend như thế nào và vì sao một TCP connection giữ nguyên backend?}
+\subsection{Cấp địa chỉ cho vm4}
+Trên host2, vm4 nối với ls2 qua cổng \texttt{ls2-vm4}, MAC
+\texttt{00:00:00:00:02:20}. Cổng được khai báo địa chỉ 10.0.2.20
+và tham chiếu bản ghi DHCP của mạng 10.0.2.0/24. Địa chỉ cấp cho
+client lấy từ cấu hình cổng; các tùy chọn DHCP cung cấp thông tin như
+gateway và thời hạn thuê. Nếu dùng địa chỉ \texttt{dynamic} và đặt
+\texttt{other\_config:subnet} trên ls2, OVN có thể chọn một địa chỉ
+còn trống trong subnet cho cổng.
+
+Trong lần đo, dhclient yêu cầu 10.0.2.20 và nhận DHCPACK từ 10.0.2.1.
+Thông báo \texttt{Address already assigned} cho thấy địa chỉ đã có trên
+interface khi client áp dụng lease. Sau đó dhclient báo
+\texttt{bound to 10.0.2.20}, với thời gian đến lần gia hạn là 1477 giây.
+\evidencefigure{checkpoint-05/dhcp-vm4.png}{DHCPACK, địa chỉ trên vm4 và route mặc định qua 10.0.2.1.}{fig:dhcp}
+
+\subsection{Phân phối HTTP và Checkpoint 5}
+Load balancer TCP \texttt{lb-web} gắn vào switch ls2, nơi vm4 gửi gói.
+VIP 10.0.100.100:80 có hai backend HTTP trên ls1, lần lượt là vm1
+(10.0.1.10:80) và vm2 (10.0.1.20:80). Nội dung trang của mỗi backend
+ghi tên workload nên có thể đếm trực tiếp số yêu cầu đến từng máy.
+\begin{table}[H]\centering
+\caption{Đối chiếu các phép kiểm tra dịch vụ mạng}
+\begin{tabularx}{\linewidth}{@{}lYY@{}}\toprule
+Kiểm tra & Kỳ vọng & Kết quả từ minh chứng \\ \midrule
+Lease & 10.0.2.20/24 & DHCPACK và IP trên vm4 khớp \\
+Gateway & 10.0.2.1 & default via 10.0.2.1 dev vm4 \\
+DHCP trên underlay & OVN trả lời cục bộ & Chưa có capture Geneve trong lượt DHCP \\
+10 lần gọi VIP & Cả hai backend trả lời & vm1 trả 3 lần, vm2 trả 7 lần \\
+Conntrack & VIP được dịch tới backend & Có reply từ cả .10 và .20 \\
+\bottomrule\end{tabularx}\end{table}
+\evidencefigure{checkpoint-05/lb-backends.png}{Mười kết nối HTTP từ vm4 đến VIP, đếm theo nội dung trang trả về.}{fig:load-balancer}
+
+\subsection{Đọc hai ánh xạ conntrack trên host2}
+Cả hai kết nối dưới đây có địa chỉ nguồn 10.0.2.20 và đích ban đầu
+10.0.100.100:80. Ở tuple \texttt{reply}, địa chỉ nguồn xác định
+backend đã nhận kết nối. Cổng đích trong tuple này trùng với cổng
+nguồn của client trong tuple \texttt{orig}.
+\begin{center}\begin{tabular}{@{}lll@{}}\toprule
+Cổng nguồn client & Nguồn trong reply & Backend \\ \midrule
+51286 & 10.0.1.20:80 & vm2 \\
+51326 & 10.0.1.10:80 & vm1 \\
+\bottomrule\end{tabular}\end{center}
+\evidencefigure{checkpoint-05/lb-conntrack.png}{Các kết nối đến VIP trong zone 8 trên host2, gồm cả hai backend.}{fig:lb-conntrack}
+
+VIP nằm ngoài subnet của vm4, nên vm4 gửi frame đến MAC gateway theo
+default route. Trên host2, pipeline ingress của ls2 xử lý load balancing:
+với kết nối mới đến VIP, OVN chọn backend và thực hiện DNAT trước khi
+gói tiếp tục được chuyển đến đích nội bộ. Cặp tuple trong conntrack cho
+thấy cả địa chỉ VIP ban đầu và backend sau dịch.
+
+Luồng TCP được nhận diện bằng giao thức, IP nguồn và đích, cổng nguồn
+và đích. Các lần gọi curl riêng biệt có thể dùng các cổng nguồn khác nhau.
+Các trường dùng để băm chọn backend phụ thuộc cấu hình và datapath.
+Sau lần chọn đầu tiên, conntrack lưu ánh xạ để các gói của cùng kết nối
+tiếp tục đi tới cùng backend. Tỷ lệ 3/7 là kết quả của mười yêu cầu đã đo.

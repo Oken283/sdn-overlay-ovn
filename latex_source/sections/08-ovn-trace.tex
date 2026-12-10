@@ -1,25 +1,156 @@
 % !TeX root = ../report.tex
 \section{Phân tích OVN Trace (15 điểm)}
 \subsection{Kịch bản kiểm tra}
-\todo{Ghi cấu hình ACL tại thời điểm trace; dùng kịch bản vm2 đến vm3 TCP/2222 theo đề, trên central. Nếu đã áp dụng thêm ACL tại nguồn, giải thích tác động hoặc phục hồi trạng thái Part 4 trước khi trace.}
+Trên central, gói mô phỏng xuất phát từ cổng ls1-vm2 với IP nguồn
+10.0.1.20, IP đích 10.0.2.10, TTL 64 và cổng TCP đích 2222.
+Cấu hình ACL ở Hình~\ref{fig:acl-pg} cho phép HTTP/80 và ICMP từ vm1.
+Trong lần trace này, gói đi qua ls1 rồi mới bị chặn ở phía vm3.
+Điều này khớp với timeout và log TCP SYN thực tế ở Part 4.
+
+\subsection{Đọc các bước trong logical pipeline}
+\begin{table}[H]\centering\small
+\caption{Các bước đọc được trực tiếp từ trace summary}
+\begin{tabularx}{\linewidth}{@{}lYY@{}}\toprule
+Datapath & Dấu hiệu trong trace & Ý nghĩa \\ \midrule
+ls1 ingress & \texttt{check\_in\_port\_sec()} rồi chọn ls1-lr1 & Frame của vm2 được chuyển về MAC gateway. \\
+ls1 egress & \texttt{check\_out\_port\_sec()} rồi output sang patch & Gói vào lr1 tại lr1-ls1. \\
+lr1 ingress & TTL giảm, cổng ra lr1-ls2, MAC đích có đuôi 02:10 & Router chọn mạng của vm3 và viết lại header Ethernet. \\
+lr1 egress & Output qua lr1-ls2 & Gói vào ls2 qua ls2-lr1. \\
+ls2 ingress & Chọn ls2-vm3 & Logical switch xác định cổng đích. \\
+ls2 egress & \texttt{web-deny}, \texttt{verdict=drop}, \texttt{ct\_mark.blocked} & TCP/2222 bị chặn trước khi giao cho vm3. \\
+\bottomrule\end{tabularx}\end{table}
+
+Lệnh đã chạy dùng trạng thái conntrack mặc định. Trong dòng log mô
+phỏng, \verb!ct_state=est|trk! và \texttt{tcp\_flags=0};
+log thật trên host1 ghi TCP SYN. Cả hai cho cùng verdict nhưng mô tả
+hai gói khác nhau. Bản summary dưới đây xác định các datapath và action.
+Để thu số bảng và flow khớp ở từng stage theo yêu cầu chấm, chạy lại
+trên central và lưu kết quả đầy đủ:
 \begin{lstlisting}[language=bash]
-# central; use the detailed trace for grading
-sudo ovn-trace --detailed ls1 'inport == "ls1-vm2" && eth.src == 00:00:00:00:01:20 && eth.dst == 00:00:00:00:ff:01 && ip4.src == 10.0.1.20 && ip4.dst == 10.0.2.10 && ip.ttl == 64 && tcp && tcp.dst == 2222'
+mkdir -p ~/ovn-trace
+sudo ovn-trace --detailed ls1 \
+ 'inport == "ls1-vm2" && eth.src == 00:00:00:00:01:20 &&
+  eth.dst == 00:00:00:00:ff:01 && ip4.src == 10.0.1.20 &&
+  ip4.dst == 10.0.2.10 && ip.ttl == 64 && tcp && tcp.dst == 2222' \
+ > ~/ovn-trace/trace-detailed.txt
 \end{lstlisting}
-\subsection{Logical pipeline}
-\todo{Lưu output đầy đủ tại evidence/ovn-trace/trace-detailed.txt; trích output thực tế và chú thích từng stage, không chỉ ghi kết luận drop.}
-\evidencefigure{ovn-trace/trace-annotated.png}{Trích đoạn OVN Trace có chú thích các stage}{fig:trace}
-\begin{table}[H]
-\centering
-\caption{Phân tích các stage của trace}
-\begin{tabularx}{\linewidth}{@{}lYYY@{}}
-\toprule
-STT & Stage thực tế & Match/action & Giải thích \\
-\midrule
-1 & TBD & TBD & TBD \\
-2 & TBD & TBD & TBD \\
-3 & TBD & TBD & TBD \\
-\bottomrule
-\end{tabularx}
-\end{table}
-\todo{Thêm đủ các stage có trong output, xác định vị trí và lý do drop. Nếu không dùng ảnh, thay khung hình bằng trích đoạn output thật.}
+
+\subsection{Output summary của lần chạy trên central}
+\begin{lstlisting}[
+  language={},
+  basicstyle=\ttfamily\scriptsize,
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  breaklines=true,
+  breakatwhitespace=false,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  caption={Kết quả ovn-trace ở chế độ summary cho gói TCP từ vm2 đến cổng 2222 của vm3},
+  label={lst:ovn-trace-vm2-vm3-summary}
+]
+ubuntu@central:~$ sudo ovn-trace --summary ls1 'inport == "ls1-vm2" && eth.src == 00:00:00:00:01:20 &&
+  eth.dst == 00:00:00:00:ff:01 && ip4.src == 10.0.1.20 && ip4.dst == 10.0.2.10 &&
+  ip.ttl == 64 && tcp && tcp.dst == 2222'
+# tcp,reg14=0x2,vlan_tci=0x0000,dl_src=00:00:00:00:01:20,dl_dst=00:00:00:00:ff:01,nw_src=10.0.1.20,nw_dst=10.0.2.10,nw_tos=0,nw_ecn=0,nw_ttl=64,nw_frag=no,tp_src=0,tp_dst=2222,tcp_flags=0
+ingress(dp="ls1", inport="ls1-vm2") {
+    reg0[15] = check_in_port_sec();
+    next;
+    outport = "ls1-lr1";
+    output;
+    egress(dp="ls1", inport="ls1-vm2", outport="ls1-lr1") {
+        ct_clear;
+        next;
+        reg0[15] = check_out_port_sec();
+        next;
+        output;
+        /* output to "ls1-lr1", type "patch" */;
+        ingress(dp="lr1", inport="lr1-ls1") {
+            xreg0[0..47] = 00:00:00:00:ff:01;
+            next;
+            reg9[2] = 1;
+            next;
+            mac_cache_use;
+            next;
+            reg7 = 0;
+            next;
+            ip.ttl--;
+            reg8[0..15] = 0;
+            reg0 = ip4.dst;
+            reg1 = 10.0.2.1;
+            eth.src = 00:00:00:00:ff:02;
+            outport = "lr1-ls2";
+            flags.loopback = 1;
+            next;
+            next;
+            reg8[0..15] = 0;
+            next;
+            next;
+            eth.dst = 00:00:00:00:02:10;
+            next;
+            flags.network_id = 0;
+            next;
+            output;
+            egress(dp="lr1", inport="lr1-ls1", outport="lr1-ls2") {
+                reg9[4] = 0;
+                next;
+                output;
+                /* output to "lr1-ls2", type "patch" */;
+                ingress(dp="ls2", inport="ls2-lr1") {
+                    reg0[18] = 1;
+                    next;
+                    next;
+                    next;
+                    reg0[8] = 1;
+                    reg0[9] = 1;
+                    next;
+                    reg8[16] = 0;
+                    reg8[17] = 0;
+                    reg8[18] = 0;
+                    next;
+                    reg8[16] = 0;
+                    reg8[17] = 0;
+                    reg8[18] = 0;
+                    next;
+                    outport = "ls2-vm3";
+                    output;
+                    egress(dp="ls2", inport="ls2-lr1", outport="ls2-vm3") {
+                        reg0[0] = 1;
+                        next;
+                        reg0[2] = 1;
+                        next;
+                        ct_lb_mark;
+                        ct_lb_mark /* default (use --ct to customize) */ {
+                            reg0[8] = 1;
+                            reg0[10] = 1;
+                            next;
+                            log(name="web-deny", verdict=drop, severity=warning);
+                            LOG: ACL name=web-deny, direction=OUT, verdict=drop, severity=warning, packet="ct_state=est|trk,tcp,reg0=0x505,reg14=0x2,reg15=0x1,vlan_tci=0x0000,dl_src=00:00:00:00:ff:02,dl_dst=00:00:00:00:02:10,nw_src=10.0.1.20,nw_dst=10.0.2.10,nw_tos=0,nw_ecn=0,nw_ttl=63,nw_frag=no,tp_src=0,tp_dst=2222,tcp_flags=0";
+                            reg8[17] = 1;
+                            ct_commit { ct_mark.blocked = 1; };
+                            next;
+                            reg8[16] = 0;
+                            reg8[17] = 0;
+                            reg8[18] = 0;
+                        };
+                    };
+                };
+            };
+        };
+    };
+};
+\end{lstlisting}
+
+Trong đoạn trích~\ref{lst:ovn-trace-vm2-vm3-summary}, gói TCP từ
+\texttt{10.0.1.20} đi vào switch \texttt{ls1} qua cổng
+\texttt{ls1-vm2}. Do đích \texttt{10.0.2.10} thuộc subnet khác,
+frame được chuyển đến router \texttt{lr1}. Router giảm TTL từ 64
+xuống 63, đặt MAC đích thành \texttt{00:00:00:00:02:10} của vm3
+và chuyển gói qua cổng \texttt{lr1-ls2}.
+
+Switch \texttt{ls2} chọn cổng ra \texttt{ls2-vm3}. Tại pipeline
+egress của switch này, ACL \texttt{web-deny} ghi nhận
+\texttt{verdict=drop} cho gói có cổng TCP đích 2222.
+Hành động \verb|ct_commit { ct_mark.blocked = 1; };| ghi dấu chặn
+vào trạng thái kết nối. Như vậy, gói đã được định tuyến đến đúng
+switch và bị chặn trước khi được giao cho vm3.
