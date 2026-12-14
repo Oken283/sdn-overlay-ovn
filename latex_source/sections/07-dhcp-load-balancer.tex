@@ -15,6 +15,34 @@ interface khi client áp dụng lease. Sau đó dhclient báo
 \texttt{bound to 10.0.2.20}, với thời gian đến lần gia hạn là 1477 giây.
 \evidencefigure{checkpoint-05/dhcp-vm4.png}{DHCPACK, địa chỉ trên vm4 và route mặc định qua 10.0.2.1.}{fig:dhcp}
 
+\subsubsection{Đối chiếu DHCP tại vm4 và trên underlay}
+
+Nhóm bắt gói trên hai interface của host2: interface vm4 trong
+namespace để quan sát DHCP và ens37 để quan sát tunnel Geneve.
+Trong capture tại vm4, DHCP Request và DHCP ACK có cùng
+Transaction ID \texttt{0xc9899762}. ACK từ \texttt{10.0.2.1:67}
+đến \texttt{10.0.2.20:68} xác nhận địa chỉ cấp cho client có
+MAC \texttt{00:00:00:00:02:20}.
+
+\evidencefigure{checkpoint-05/dhcp-vm4-ack.png}
+{DHCP Request và ACK tại vm4. Gói ACK xác nhận địa chỉ 10.0.2.20.}
+{fig:dhcp-vm4-ack}
+
+Trên ens37, gói ICMP đối chứng từ vm4 đến vm1 xuất hiện bên trong
+Geneve với VNI 1. Header ngoài có IP nguồn 192.168.56.12, IP đích
+192.168.56.11 và cổng UDP đích 6081. Khi lọc DHCP bên trong Geneve
+trên cùng file capture, Wireshark không hiển thị gói phù hợp.
+
+\evidencefigure{checkpoint-05/underlay-geneve-control.png}
+{Echo Request từ vm4 đến vm1 được đóng gói Geneve giữa host2 và host1.}
+{fig:dhcp-geneve-control}
+
+\evidencefigure{checkpoint-05/underlay-dhcp-filter.png}
+{Kết quả lọc DHCP bên trong Geneve trên interface ens37 của host2.}
+{fig:dhcp-underlay-filter}
+
+Ngày 14/12/2026, giao diện vm4 ghi nhận bốn gói DHCP từ 17:15:53.644916 đến 17:15:53.716213. Trên giao diện underlay ens37 của cùng host2, Wireshark ghi nhận các gói ICMP đóng trong Geneve cả trước và sau khoảng thời gian này. Bản bắt underlay chỉ hiển thị bốn gói Geneve/ICMP và không ghi nhận gói DHCP trong Geneve. Kết quả phù hợp với việc OVN xử lý trao đổi DHCP của vm4 cục bộ trên host2 trong lượt đo này.
+
 \subsection{Phân phối HTTP và Checkpoint 5}
 Load balancer TCP \texttt{lb-web} gắn vào switch ls2, nơi vm4 gửi gói.
 VIP 10.0.100.100:80 có hai backend HTTP trên ls1, lần lượt là vm1
@@ -26,10 +54,12 @@ ghi tên workload nên có thể đếm trực tiếp số yêu cầu đến t�
 Kiểm tra & Kỳ vọng & Kết quả từ minh chứng \\ \midrule
 Lease & 10.0.2.20/24 & DHCPACK và IP trên vm4 khớp \\
 Gateway & 10.0.2.1 & default via 10.0.2.1 dev vm4 \\
-DHCP trên underlay & OVN trả lời cục bộ & Chưa có capture Geneve trong lượt DHCP \\
+DHCP trên underlay & OVN trả lời cục bộ & Có Request/ACK tại vm4. Capture ens37 có ICMP đối chứng qua
+Geneve và không hiển thị DHCP bên trong tunnel. \\ \\
 10 lần gọi VIP & Cả hai backend trả lời & vm1 trả 3 lần, vm2 trả 7 lần \\
 Conntrack & VIP được dịch tới backend & Có reply từ cả .10 và .20 \\
 \bottomrule\end{tabularx}\end{table}
+
 \evidencefigure{checkpoint-05/lb-backends.png}{Mười kết nối HTTP từ vm4 đến VIP, đếm theo nội dung trang trả về.}{fig:load-balancer}
 
 \subsection{Đọc hai ánh xạ conntrack trên host2}

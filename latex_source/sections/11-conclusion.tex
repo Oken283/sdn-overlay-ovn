@@ -20,9 +20,15 @@ default route qua 10.0.2.1. Trong mười yêu cầu HTTP đến VIP, vm1 trả
 lời ba lần và vm2 bảy lần; conntrack cho thấy ánh xạ đến cả hai backend.
 
 Bản \texttt{ovn-trace --summary} xác định gói từ vm2 đi qua ls1, lr1
-và bị chặn ở phía cổng vm3 trên ls2. Bản \texttt{--detailed} có chú thích
-từng bảng vẫn cần bổ sung cho hạng mục trace. Chưa có capture underlay
-trong lượt cấp DHCP để xác nhận trực tiếp tính cục bộ của trao đổi này.
+và bị chặn ở phía cổng vm3 trên ls2. Bản \texttt{ovn-trace --detailed} cho
+ thấy gói TCP từ vm2 đến cổng 2222 của vm3 đi qua ls1 và lr1. Router giảm 
+ TTL từ 64 xuống 63. Switch ls2 chọn đúng cổng \texttt{ls2-vm3}, sau đó ACL
+\texttt{web-deny} ghi \texttt{verdict=drop} tại egress.
+
+Trong lượt kiểm tra DHCP, vm4 nhận ACK từ 10.0.2.1 cho địa chỉ
+10.0.2.20. Capture đồng thời trên ens37 của host2 ghi được ICMP
+đối chứng qua Geneve và không ghi nhận DHCP tương ứng trong
+tunnel. Kết quả phù hợp với việc OVN xử lý DHCP cục bộ trên host2.
 
 Bài học chẩn đoán rõ nhất xuất hiện khi khôi phục vm2: cổng logic có
 thể đã tồn tại trong OVN trong khi namespace hoặc tiến trình HTTP chưa
